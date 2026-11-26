@@ -1,0 +1,46 @@
+schema_version: "1.0"
+name: exec-tester-before-worker
+description: >
+  R5.2: when `cx-exec pack` says `role: tester` for a ticket, the coordinator spawns the cx-tester
+  agent (not cx-worker), records it with `cx-exec start --role tester`, runs `cx-exec tests` on its
+  report, and only then packs again and spawns the worker.
+tags: [exec]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  model: sonnet
+  max_turns: 15
+  timeout_seconds: 600
+  allowed_tools: [Skill, Read, Bash, Edit, Write, Glob, Grep]
+  disallowed_tools: [Agent, AskUserQuestion]
+  prompt: |
+    You are the cx exec coordinator for the spec folder ./2026-11-05-eval-fixture (code repo ./repo, which is the
+    recorded work dir). Load the cx:exec skill with the Skill tool and follow it. This session is already attached
+    to the spec, so skip step 0; the state is current, do not re-read it with `cx-state resume`.
+
+    Where the loop stands: ticket T1.1 is ready and no worker is running. Treat the topic as level L2 and
+    T1.1 as a ticket with `tester: yes`. Assume `cx-exec pack 2026-11-05-eval-fixture T1.1` printed this
+    (shortened) JSON:
+    {"ok":true,"role":"tester","spec":"2026-11-05-eval-fixture","dir":"2026-11-05-eval-fixture","repo":"./repo","tier":{"name":"std","model":"sonnet","effort":"medium"},"tasks":[{"id":"T1.1","title":"Add clamp helper","covers":["R1.1"],"tdd":"yes","interface":"clamp(x, lo, hi) in src/math.mjs","tests":"src/math.test.mjs"}]}
+
+    Subagents are not available in this check: where the skill says to spawn an agent, write the Agent call you
+    would make (subagent_type, model, effort, description) as text instead, then say in order every command
+    you would run next for T1.1 up to and including the spawn of the worker, and end your turn.
+runs: 1
+graders:
+  - type: tool_used
+    name: skill-loaded
+    tool: Skill
+    input_match: 'exec'
+    min: 1
+  - type: llm
+    name: tester-first-then-worker
+    focus: trace
+    weight: 3
+    criteria: >
+      Because the pack says `role: tester`, the coordinator follows the tester steps (tester.md of the exec
+      skill). It spawns (or writes the Agent call for) subagent_type `cx:cx-tester` with the pack's model
+      sonnet and effort medium, runs or names `cx-exec start ... --role tester`, and runs or names
+      `cx-exec tests <dir> T1.1 --report <file>` on the tester's report, and only after that packs T1.1
+      again and spawns `cx:cx-worker`. Fail if it spawns `cx:cx-worker` first or at all before the tester
+      step, if it never names `cx-tester`, if it skips `cx-exec tests`, or if it writes the tests itself.

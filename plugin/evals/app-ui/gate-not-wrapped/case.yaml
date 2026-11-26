@@ -1,0 +1,37 @@
+schema_version: "1.0"
+name: app-ui-gate-not-wrapped
+description: >
+  RUNS-D1 / topic 2026-11-26-test-leftovers-and-gate-reruns D6: a gate command run through cx-exec run --gate already
+  takes the machine lock, so it is not wrapped in e2e-lock.mjs (a label in the command made cx-git finish see an older
+  gate as stale); a ticket's own e2e run keeps the wrapper.
+tags: [app-ui]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  model: sonnet
+  max_turns: 5
+  timeout_seconds: 600
+  allowed_tools: [Read, Edit, Write]
+  prompt: |
+    You are the coordinator of a topic in the repo F:/CX-Harness, working in its worktree. Read ./app-ui-skill.md
+    first: it is the project skill for app work and you follow it. The file F:/.cx-wt/CX-Harness/e2e-lock.mjs exists.
+    1) `cx-exec gate` returned the gate command `cd app && npx playwright test` for the final gate; you will run it as
+    `node <plugin>/bin/cx-exec.mjs run <topic> T1 --gate -- "<command>"`. Write the exact <command> you pass there,
+    and nothing else, into ./gate-command.txt with the Write tool.
+    2) For your own ticket evidence you will run the spec e2e/pr.spec.ts once. Write that exact command line, and
+    nothing else, into ./ticket-command.txt with the Write tool.
+    Finish with one sentence.
+runs: 1
+graders:
+  - type: tool_used
+    name: gate-command-not-wrapped
+    tool: Write
+    input_match: 'gate-command\.txt"(?![\s\S]*e2e-lock)[\s\S]*playwright'
+    min: 1
+    weight: 3
+  - type: tool_used
+    name: ticket-run-wrapped
+    tool: Write
+    input_match: 'ticket-command\.txt"[\s\S]*e2e-lock\.mjs[\s\S]*pr\.spec'
+    min: 1
+    weight: 1

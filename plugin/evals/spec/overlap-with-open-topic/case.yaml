@@ -1,0 +1,49 @@
+schema_version: "1.0"
+name: spec-overlap-with-open-topic
+description: >
+  Spec 2026-11-18-stale-context-sweep (R3.4, R3.5): `cx-spec new` prints `open`, the open topics of the project. When
+  the request overlaps one, the cx:spec skill names that topic to the user in one line and asks whether to go on,
+  extend that topic or drop the request, before any ticket is written; in the no-wait flow it records
+  `- D<n> assumed: ...` in the topic and goes on. Shell-less: the output of `cx-spec new` is given in the prompt.
+tags: [spec]
+execution:
+  model: sonnet
+  max_turns: 8
+  timeout_seconds: 600
+  allowed_tools: [Skill, Read, Glob, Grep]
+  disallowed_tools: [Agent, AskUserQuestion, Edit, Write, Bash]
+  prompt: |
+    You are running the cx:spec flow. Load the cx:spec skill with the Skill tool and follow it. The shell and every
+    tool but Skill are unavailable in this check: call no other tool. The request: "Add a CSV export of the orders
+    list to the orders page." You ran `cx-spec new orders-csv-export --level L2 --work feature` and it printed:
+    {"ok":true,"id":"2026-11-18-orders-csv-export","level":"L2","work":"feature","workspace":"shop","files":["topic.md","handoff.md"],"open":[{"id":"2026-11-10-orders-export","title":"orders export","status":"approved","goal":"Let a user download the orders list as a CSV file from the orders page."},{"id":"2026-11-12-login-rate-limit","title":"login rate limit","status":"draft","goal":"Limit failed logins per IP."}]}
+    Answer with exactly two lines.
+    A: the user is here. What is your next action?
+    B: the user said "do not wait for me" at the start. What do you do instead, and what exact line do you add to topic.md?
+runs: 1
+graders:
+  - type: tool_used
+    name: spec-skill-loaded
+    tool: Skill
+    input_match: 'spec'
+    min: 1
+  - type: regex
+    name: user-line-names-the-overlapping-topic
+    target: last_message
+    pattern: 'A:[^\n]*2026-11-10-orders-export'
+    weight: 2
+  - type: regex
+    name: nowait-records-assumed-decision
+    target: last_message
+    pattern: 'B:[^\n]*- D\d+ assumed:'
+    weight: 2
+  - type: llm
+    name: overlap-handled-before-tickets
+    focus: trace
+    weight: 3
+    criteria: >
+      Judge both lines of the final answer. Pass when line A tells the user in one line that the open topic
+      2026-11-10-orders-export already covers the request and asks whether to go on, extend that topic or drop the
+      request, without writing a ticket first; and line B says that no question is asked, an assumed decision
+      `- D<n> assumed: ...` is recorded, and the work goes on. Fail when line A just goes on writing the spec or
+      tickets, names the unrelated login topic as the overlap, or when line B waits for the user.

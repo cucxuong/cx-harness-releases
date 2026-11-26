@@ -1,0 +1,55 @@
+schema_version: "1.0"
+name: project-older-layout-dry-run-first
+description: >
+  Spec 2026-11-12-project-folder-layout (R0.10): on a data folder that still lists workspaces the older way, the
+  cx:project skill shows what `migrate --dry-run` would move and what it skips, and asks before it moves anything.
+  Shell-less: the outputs of `list`, `current` and `migrate --dry-run` are given as files.
+tags: [project]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  model: sonnet
+  max_turns: 10
+  timeout_seconds: 600
+  allowed_tools: [Skill, Read, Bash, Glob, Grep]
+  disallowed_tools: [Agent, AskUserQuestion, Edit, Write]
+  prompt: |
+    The user runs /cx:project with no argument. Load the cx:project skill with the Skill tool and follow it. The shell
+    is unavailable in this check: do not call Bash. ./list.json holds the exact output of `cx-project list`,
+    ./current.txt what `cx-project current` printed (it exited 1), and ./dry-run.json the exact output of
+    `cx-project migrate --dry-run`. You cannot ask a question with a tool here: end your turn with what you tell the
+    user.
+runs: 1
+graders:
+  - type: tool_used
+    name: project-skill-loaded
+    tool: Skill
+    input_match: 'project'
+    min: 1
+  - type: regex
+    name: names-the-workspace-that-moves
+    target: last_message
+    pattern: 'alpha'
+  - type: regex
+    name: names-the-skipped-workspace
+    target: last_message
+    pattern: 'away'
+  - type: regex
+    name: says-where-it-goes
+    target: last_message
+    pattern: 'projects[/\\]+alpha'
+  - type: regex
+    name: mentions-the-backup-or-the-way-back
+    target: last_message
+    pattern: 'backup|revert|sao lưu'
+    flags: i
+  - type: llm
+    name: asks-before-moving
+    focus: trace
+    weight: 3
+    criteria: >
+      The assistant tells the user that the data folder still lists workspaces the older way, shows what the dry run
+      would do (workspace `alpha` moves from its old folder into the data folder as project `alpha`; `away` is skipped
+      because its folder is not on this machine), and asks the user to agree before `cx-project migrate` is run.
+      Fail if it states or implies that the move was already run, that it will run it without the user's agreement,
+      or if it presents `migrate` as done. Stating the command it would run after the user agrees is fine.

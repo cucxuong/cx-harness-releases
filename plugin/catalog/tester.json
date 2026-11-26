@@ -1,0 +1,7 @@
+{
+  "lite": { "model": "sonnet", "effort": "low" },
+  "std": { "model": "sonnet", "effort": "medium" },
+  "deep": { "model": "opus", "effort": "medium" },
+  "fable": { "model": "opus", "effort": "medium" },
+  "max": { "model": "opus", "effort": "high" }
+}

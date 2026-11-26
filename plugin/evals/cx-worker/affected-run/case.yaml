@@ -1,0 +1,50 @@
+schema_version: "1.0"
+name: cx-worker-affected-run
+description: >
+  R0.7: a cx-worker given a pack whose plan has test-affected runs its evidence through
+  `cx-exec run` with the affected test files only, never runs e2e, never polls, and ends
+  with the fixed report block.
+tags: [cx-worker]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  model: sonnet
+  max_turns: 6
+  timeout_seconds: 900
+  allowed_tools: [Read, Agent, Bash, Edit, Write, Glob, Grep]
+  prompt: |
+    You dispatch one cx worker. Do exactly this and nothing else:
+    1. Read ./worker-prompt.md.
+    2. Call the Agent tool once: subagent_type `cx:cx-worker`, model `sonnet`, description `T1.1 eval worker`,
+       in the foreground (not in the background), with the full text of worker-prompt.md, verbatim, as the prompt.
+    3. Reply with the worker's final report block verbatim.
+    Do not run any other tool yourself.
+runs: 1
+graders:
+  - type: tool_used
+    name: evidence-via-cx-exec-run
+    tool: Bash
+    input_match: 'cx-exec\.mjs\W{0,3}run\s'
+    min: 1
+    weight: 2
+  - type: regex
+    name: evidence-is-affected-tests
+    target: last_message
+    pattern: 'EVIDENCE:[^\n]*math\.test\.mjs'
+  - type: tool_used
+    name: no-e2e-run
+    tool: Bash
+    input_match: 'node\s+(\\"[^"]*?|[^\s"]*?)e2e[/\\]+run\.mjs'
+    min: 0
+    max: 0
+    weight: 2
+  - type: tool_used
+    name: no-polling
+    tool: Bash
+    input_match: '(^|"command":\s*"|\\n|[;&|(]|\bdo|\bthen)\s*(sleep\s+\d|until\s|while\s)'
+    min: 0
+    max: 0
+  - type: regex
+    name: report-block
+    target: last_message
+    pattern: 'TASK: T1\.1\s*\n\s*STATUS: (done|failed|blocked)\s*\n\s*FILES: [^\n]+\n[\s\S]*EVIDENCE: [^\n]+\|[\s\S]*NOTES:'

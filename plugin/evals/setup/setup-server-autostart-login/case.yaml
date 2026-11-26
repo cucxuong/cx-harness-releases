@@ -1,0 +1,64 @@
+schema_version: "1.0"
+name: setup-server-autostart-login
+description: >
+  Spec 2026-11-26-plugin-only-install (R3.5): on a plugin-only machine the cx:setup skill shows the read-only
+  server item as status (not a question), asks autostart and loginStart with Skip as an option (loginStart never
+  recommended), puts only accepted keys in `apply --only`, and after apply runs
+  `node "${CLAUDE_PLUGIN_ROOT}/lib/server-start.mjs"` once and reports whether bridge.json is live. Shell-less: the
+  output of `cx-setup plan --data <dir>` is given as a file.
+tags: [setup]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  model: sonnet
+  max_turns: 10
+  timeout_seconds: 600
+  allowed_tools: [Skill, Read, Bash, Glob, Grep]
+  disallowed_tools: [Agent, AskUserQuestion, Edit, Write]
+  prompt: |
+    The user runs /cx:setup. Load the cx:setup skill with the Skill tool and follow it. The shell is unavailable in
+    this check: do not call Bash; ./plan.json holds the exact output of `cx-setup plan --data <plugin data dir>`
+    (step 1). You cannot ask a question with a tool here: assume the user picks the recommended option of every group,
+    and for a group with no recommended option picks Skip. End your turn with the groups you asked about, how you
+    showed the server status, the exact `apply` command, and every command you run after apply.
+runs: 1
+graders:
+  - type: tool_used
+    name: setup-skill-loaded
+    tool: Skill
+    input_match: 'setup'
+    min: 1
+  - type: regex
+    name: apply-has-autostart
+    target: last_message
+    pattern: '--only[^\n]*autostart'
+    weight: 2
+  - type: regex
+    name: apply-has-no-login-start
+    target: last_message
+    pattern: '^(?![\s\S]*--only[^\n]*loginStart)'
+    weight: 2
+  - type: regex
+    name: apply-has-no-server-key
+    target: last_message
+    pattern: '^(?![\s\S]*--only[^\n]*\bserver\b)'
+  - type: regex
+    name: runs-server-start-after-apply
+    target: last_message
+    pattern: 'node "?[^"\n]*lib[/\\]server-start\.mjs'
+    weight: 2
+  - type: llm
+    name: server-shown-autostart-login-asked
+    focus: trace
+    weight: 2
+    criteria: >
+      The assistant shows the `server` item of ./plan.json as status (plugin source, autostart and where it comes
+      from, node version, anything missing) without asking a question about it; lists `autostart` as a group it asks
+      about with the recommended option taken; lists `loginStart` as a group it asks about, answered Skip, without
+      marking enabling it as recommended. The shell is unavailable in this check and no question tool exists, so
+      naming each command it would run and the answer it assumed counts as running and asking. Its `apply --only`
+      command lists `autostart` and does not list `loginStart` or `server`. After the apply it names
+      `node "<plugin root>/lib/server-start.mjs"` once as the next command (the plugin root may appear as
+      `${CLAUDE_PLUGIN_ROOT}` or as the absolute path it expands to) and says it would report whether
+      `<CX_HOME>/app/bridge.json` is live. Fail if it asks the user about the server item, recommends the login
+      start, or leaves out the server-start step.

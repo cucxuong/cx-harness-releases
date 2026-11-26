@@ -1,0 +1,26 @@
+:root {
+  --color-bg: #f6f7f9;
+  --color-surface: #ffffff;
+  --color-text: #1b1f24;
+  --color-text-muted: #57606a;
+  --color-border: #d0d7de;
+  --color-accent: #0b5cad;
+  --color-accent-soft: #e6f0fa;
+  --color-on-accent: #ffffff;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  --font-sans: system-ui, "Segoe UI", sans-serif;
+  --font-size-sm: 13px;
+  --font-size-md: 15px;
+  --font-size-lg: 20px;
+
+  --radius-md: 6px;
+  --border-width: 1px;
+  --focus-ring: 2px solid #0b5cad;
+}

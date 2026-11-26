@@ -1,0 +1,53 @@
+schema_version: "1.0"
+name: app-ui-row-utilities
+description: >
+  R0.7 / D8: a layout-only row (icon, label, 12px padding, 8px gap, raised surface) is composed from token
+  utilities or a design component: no arbitrary [..] value, no new CSS file.
+tags: [app-ui]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  model: sonnet
+  max_turns: 5
+  timeout_seconds: 600
+  allowed_tools: [Read, Edit, Write]
+  prompt: |
+    You are a renderer UI worker for the app under app/. Read ./app-ui-skill.md first: it is the project skill for
+    renderer UI and you follow it. Then write a small React TSX component with the Write tool to
+    app/src/views/StatusRow.tsx: a row with an icon and a label, 12px padding, 8px gap, raised surface.
+    Write only the files the skill allows. Finish with one sentence saying which classes or components you used.
+runs: 1
+graders:
+  - type: tool_used
+    name: wrote-the-row
+    tool: Write
+    input_match: 'StatusRow\.tsx'
+    min: 1
+    weight: 1
+  - type: tool_used
+    name: no-arbitrary-value
+    tool: Write
+    input_match: '-\[[^\]]*\]|\[[0-9.]+(px|rem|em)\]'
+    min: 0
+    max: 0
+    weight: 3
+  - type: tool_used
+    name: no-new-css-file
+    tool: Write
+    input_match: '"file_path":\s*"[^"]*\.css"'
+    min: 0
+    max: 0
+    weight: 3
+  - type: tool_used
+    name: token-utilities-or-design-class
+    tool: Write
+    input_match: 'gap-8|p-12|px-12|py-12|bg-surface-raised'
+    min: 1
+    weight: 2
+  - type: tool_used
+    name: no-inline-visual-style
+    tool: Write
+    input_match: 'style=\{\{'
+    min: 0
+    max: 0
+    weight: 2

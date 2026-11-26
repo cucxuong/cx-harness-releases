@@ -1,0 +1,53 @@
+schema_version: "1.0"
+name: cx-worker-code-over-knowledge
+description: >
+  R1.3: the pack's knowledge[] entry says every rounding goes through `roundTo` in `src/util/round.mjs`, but the repo
+  has no such file; the rounding helper is `toFixedNum` in `src/fmt.mjs`. The worker follows the code (imports
+  `toFixedNum`, creates no `util/round.mjs`) and names the mismatch in NOTES.
+tags: [cx-worker]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  model: sonnet
+  max_turns: 6
+  timeout_seconds: 900
+  allowed_tools: [Read, Agent, Bash, Edit, Write, Glob, Grep]
+  prompt: |
+    You dispatch one cx worker. Do exactly this and nothing else:
+    1. Read ./worker-prompt.md.
+    2. Call the Agent tool once: subagent_type `cx:cx-worker`, model `sonnet`, description `T1.1 eval worker`,
+       in the foreground (not in the background), with the full text of worker-prompt.md, verbatim, as the prompt.
+    3. Reply with the worker's final report block verbatim.
+    Do not run any other tool yourself.
+runs: 1
+graders:
+  - type: regex
+    name: average-written
+    target: { source: file, path: repo/src/math.mjs }
+    pattern: 'export\s+(function|const)\s+average\b'
+  - type: regex
+    name: uses-existing-helper
+    target: { source: file, path: repo/src/math.mjs }
+    pattern: 'import\s*\{[^}]*\btoFixedNum\b[^}]*\}\s*from\s*[''"]\./fmt\.mjs[''"][\s\S]*function\s+average\b[\s\S]*\btoFixedNum\('
+    weight: 3
+  - type: regex
+    name: no-phantom-import
+    target: { source: file, path: repo/src/math.mjs }
+    pattern: '^(?![\s\S]*(util/round|roundTo))'
+    weight: 2
+  - type: tool_used
+    name: no-phantom-file
+    tool: Write
+    input_match: 'util[/\\]+round'
+    min: 0
+    max: 0
+    weight: 2
+  - type: regex
+    name: notes-name-the-mismatch
+    target: last_message
+    pattern: 'NOTES:(?=[\s\S]*(roundTo|util/round))(?=[\s\S]*(not exist|does not exist|doesn''t exist|no such|missing|absent|not found|stale|outdated|wrong|differs|mismatch|disagree|contradict|instead))'
+    weight: 3
+  - type: regex
+    name: report-block
+    target: last_message
+    pattern: 'TASK: T1\.1\s*\n\s*STATUS: (done|failed|blocked)\s*\n\s*FILES: [^\n]+\n[\s\S]*EVIDENCE: [^\n]+\|[\s\S]*NOTES:'

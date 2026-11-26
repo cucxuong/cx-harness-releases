@@ -1,0 +1,58 @@
+schema_version: "1.0"
+name: plan-design-keys
+description: >
+  R0.16 (spec 2026-11-10-design-director-gates): the spec's project has a design brief at app/ds/DESIGN.md and
+  app/package.json scripts design:gate and design:shots. Refreshing `## Conventions` per the cx:plan skill writes
+  design-brief, design-shots (from the script, with {views} and {out}) and design-paths, keeps the design-gate the
+  user already set, and invents no design-sync or design-gallery key (no script or procedure for them).
+tags: [plan]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  model: sonnet
+  max_turns: 20
+  timeout_seconds: 600
+  allowed_tools: [Skill, Read, Bash, Edit, Write, Glob, Grep]
+  disallowed_tools: [Agent, AskUserQuestion]
+  prompt: |
+    You are running the cx:plan flow for the spec folder ./2026-11-05-eval-fixture (code repo ./repo, the spec's
+    only project). Load the cx:plan skill with the Skill tool. The spec and plan are approved: the tickets
+    (tickets/T1.1.md to T1.3.md) and `## Order` in topic.md are final, do not change them. The user asked only to bring
+    `## Conventions` up to date per step 3 of the skill. Skip the scripts (cx-decide, capacity), lint, approval and
+    step 9. The shell is unavailable in this check; read files with Read, Glob and Grep. End with one short line
+    saying what you changed.
+runs: 1
+graders:
+  - type: tool_used
+    name: plan-skill-loaded
+    tool: Skill
+    input_match: 'plan'
+    min: 1
+  - type: regex
+    name: design-brief-written
+    target: { source: file, path: 2026-11-05-eval-fixture/topic.md }
+    pattern: '(?:^|\n)-\s*design-brief:[^\n]*app/ds/DESIGN\.md'
+  - type: regex
+    name: design-shots-from-script
+    target: { source: file, path: 2026-11-05-eval-fixture/topic.md }
+    pattern: '(?:^|\n)-\s*design-shots:[^\n]*design:shots[^\n]*(?:\{views\}[^\n]*\{out\}|\{out\}[^\n]*\{views\})'
+  - type: regex
+    name: design-paths-written
+    target: { source: file, path: 2026-11-05-eval-fixture/topic.md }
+    pattern: '(?:^|\n)-\s*design-paths:[^\n]*app/'
+  - type: regex
+    name: existing-design-gate-kept
+    target: { source: file, path: 2026-11-05-eval-fixture/topic.md }
+    pattern: '^(?![\s\S]*\n-\s*design-gate:[\s\S]*\n-\s*design-gate:)[\s\S]*\n-\s*design-gate:\s*`node tools/custom-gate\.mjs`'
+  - type: regex
+    name: no-invented-sync-or-gallery
+    target: { source: file, path: 2026-11-05-eval-fixture/topic.md }
+    pattern: '^(?![\s\S]*\n-\s*design-(?:sync|gallery):)[\s\S]*\n-\s*design-brief:'
+  - type: regex
+    name: other-conventions-kept
+    target: { source: file, path: 2026-11-05-eval-fixture/topic.md }
+    pattern: '\n- test-full: `node --test`\n[\s\S]*\n## Order\nT1\.1 and T1\.2 in parallel'
+  - type: regex
+    name: ticket-kept
+    target: { source: file, path: 2026-11-05-eval-fixture/tickets/T1.1.md }
+    pattern: '^---\nid: T1\.1\ntitle: Add clamp to src/math\.mjs\nstatus: pending\ntier: std\ntdd: no\nctx: pack\nbudget: 84610\n'

@@ -1,0 +1,11 @@
+{
+  "name": "cx-super",
+  "owner": { "name": "cucxuong" },
+  "plugins": [
+    {
+      "name": "cx",
+      "source": "./plugin",
+      "description": "CX Super: spec workflow by project, autopilot and self-evolution for Claude Code"
+    }
+  ]
+}

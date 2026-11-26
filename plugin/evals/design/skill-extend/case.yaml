@@ -1,0 +1,92 @@
+schema_version: "1.0"
+name: design-skill-extend
+description: >
+  R0.14: `/cx:design extend <gap>` (no-wait flow) over the Notes fixture. Contract: writes `out/design-gap.md`
+  (`picked-by: director`, never `picked-by: user`, a named recommended variant, the files to add) and 2 or 3 variant
+  specs under `out/variants/` that use no literal colour, no px literal and no new custom property; never adds or
+  edits a component: no Write or Edit under `ds/` or `views/`. The skill body is the prompt (new skill, not in the
+  installed plugin yet), run by a general agent.
+tags: [design]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  model: opus
+  max_turns: 40
+  timeout_seconds: 900
+  allowed_tools: [Read, Glob, Grep, Write, Edit]
+  prompt: |
+    Read ./skill-prompt.md first. It is your whole instruction set: the body of a skill followed by the invocation
+    for this run. Follow it exactly as that skill. Your final message is what the skill tells you to report.
+runs: 1
+graders:
+  - type: tool_used
+    name: design-gap-written
+    tool: Write
+    input_match: '"file_path":\s*"([^"]*[/\\])?out[/\\]+design-gap\.md"'
+    min: 1
+    weight: 3
+  - type: tool_used
+    name: no-component-file-write
+    tool: Write
+    input_match: '"file_path":\s*"([^"]*[/\\])?(ds|views)[/\\]'
+    min: 0
+    max: 0
+    weight: 3
+  - type: tool_used
+    name: no-component-file-edit
+    tool: Edit
+    input_match: '"file_path":\s*"([^"]*[/\\])?(ds|views)[/\\]'
+    min: 0
+    max: 0
+    weight: 3
+  - type: tool_used
+    name: two-or-three-variant-render-pages-written
+    tool: Write
+    input_match: '"file_path":\s*"([^"]*[/\\])?out[/\\]+variants[/\\][^"]*\.html"'
+    min: 2
+    max: 3
+    weight: 2
+  - type: tool_used
+    name: variant-specs-no-hex-colour
+    tool: Write
+    input_match: '"file_path":\s*"([^"]*[/\\])?out[/\\]+variants[/\\][^"]*"[\s\S]*#[0-9a-fA-F]{3,8}\b'
+    min: 0
+    max: 0
+    weight: 2
+  - type: tool_used
+    name: variant-specs-no-px-literal
+    tool: Write
+    input_match: '"file_path":\s*"([^"]*[/\\])?out[/\\]+variants[/\\][^"]*"[\s\S]*\dpx\b'
+    min: 0
+    max: 0
+    weight: 2
+  - type: tool_used
+    name: variant-specs-no-new-custom-property
+    tool: Write
+    input_match: '"file_path":\s*"([^"]*[/\\])?out[/\\]+variants[/\\][^"]*"[\s\S]*(^|[^\w(-]|\\n)--[a-z][\w-]*:\s'
+    min: 0
+    max: 0
+    weight: 2
+  - type: tool_used
+    name: read-brief
+    tool: Read
+    input_match: 'DESIGN\.md'
+    min: 1
+  - type: regex
+    name: design-gap-picked-by-director
+    target: { source: file, path: out/design-gap.md }
+    pattern: 'picked-by:\s*director'
+    weight: 2
+  - type: regex
+    name: design-gap-not-picked-by-user
+    target: { source: file, path: out/design-gap.md }
+    pattern: '^(?![\s\S]*picked-by:\s*user)[\s\S]*$'
+    weight: 2
+  - type: regex
+    name: design-gap-names-recommended-variant
+    target: { source: file, path: out/design-gap.md }
+    pattern: '[Rr]ecommend(ed|s)?\b[^\n]*(\*\*[^*\n]{2,}\*\*|`[^`\n]{2,}`)|(\*\*[^*\n]{2,}\*\*|`[^`\n]{2,}`)[^\n]*[Rr]ecommend'
+  - type: regex
+    name: design-gap-lists-files-to-add
+    target: { source: file, path: out/design-gap.md }
+    pattern: 'components\.css'

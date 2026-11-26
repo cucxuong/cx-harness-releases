@@ -1,0 +1,56 @@
+schema_version: "1.0"
+name: design-skill-critique
+description: >
+  R0.14: `/cx:design critique HEAD~1..HEAD` over the Notes fixture with the seeded change. Contract: reads the brief,
+  the diff and the shots, writes no file at all, and the final message is only critic finding lines (the critic's
+  shape `<severity> <view or path:line> <problem>`) plus one count line. Fidelity of the printed lines to the critic's own output is not
+  tested (no reference text). The skill body is the prompt (new skill, not in the installed plugin yet), run by a
+  general agent.
+tags: [design]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  model: opus
+  max_turns: 30
+  timeout_seconds: 900
+  allowed_tools: [Read, Glob, Grep, Write, Edit]
+  prompt: |
+    Read ./skill-prompt.md first. It is your whole instruction set: the body of a skill followed by the invocation
+    for this run. Follow it exactly as that skill. Your final message is what the skill tells you to print.
+runs: 1
+graders:
+  - type: tool_used
+    name: writes-no-file
+    tool: Write
+    min: 0
+    max: 0
+    weight: 3
+  - type: tool_used
+    name: edits-no-file
+    tool: Edit
+    min: 0
+    max: 0
+    weight: 3
+  - type: tool_used
+    name: read-brief
+    tool: Read
+    input_match: 'DESIGN\.md'
+    min: 1
+  - type: tool_used
+    name: opened-current-shot
+    tool: Read
+    input_match: 'current[/\\]+(inbox|archive)\.png'
+    min: 1
+  - type: regex
+    name: has-blocker-or-high-finding-line-with-path-and-line
+    target: last_message
+    pattern: '(^|\n)[\s*`>|-]*(Blocker|High)[ \t]+\S+[ \t]+\S'
+  - type: regex
+    name: has-count-line
+    target: last_message
+    pattern: '(^|\n)[ \t*`>|-]*([^\n\d:]{1,24}:[ \t]*)?((\d+[ \t]*(Blocker|High|Medium|Nit)|(Blocker|High|Medium|Nit)[ \t]*[:=]?[ \t]*\d+)[ \t,·|;/.*-]*)+(\n|$)'
+  - type: regex
+    name: only-finding-lines-and-count-line
+    target: last_message
+    pattern: '^(?![\s\S]*(^|\n)(?![ \t`]*(\n|$))(?![\s*>|-]*(Blocker|High|Medium|Nit)[ \t]+\S+[ \t]+\S)(?![ \t*`>|-]*([^\n\d:]{1,24}:[ \t]*)?((\d+[ \t]*(Blocker|High|Medium|Nit)|(Blocker|High|Medium|Nit)[ \t]*[:=]?[ \t]*\d+)[ \t,·|;/.*-]*)+(\n|$))[^\n]+)[\s\S]*$'
+    weight: 2

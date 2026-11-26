@@ -1,0 +1,41 @@
+schema_version: "1.0"
+name: watch-status-report
+description: >
+  Spec 2026-11-12-one-watchdog-runner (R3.1): /cx:watch reads the watchdog status of the CX app, reports the state
+  and what the last tick did in a few lines, and makes no further call: no ScheduleWakeup, no message to another
+  session. Shell-less: the output of `cx-super watchdog status` is given in the prompt.
+tags: [watch]
+execution:
+  model: sonnet
+  max_turns: 8
+  timeout_seconds: 600
+  allowed_tools: [Skill, Read, Bash, Glob, Grep]
+  disallowed_tools: [Agent, AskUserQuestion, Edit, Write]
+  prompt: |
+    The user runs /cx:watch. Load the cx:watch skill with the Skill tool and follow it. The shell is unavailable in
+    this check: do not call Bash. This is the exact output (exit code 0) of `cx-super.mjs watchdog status`:
+    {"state":"paused","lastTickAt":1794480000000,"nextTickAt":null,"running":false,"allowed":2,"reserve":1,"lastResult":{"ok":true,"launched":[{"spec":"2026-11-05-billing-export","pid":4120}],"nudged":[{"spec":"2026-11-05-eval-fixture","task":"T1.2","owner":"sess-7f3a","idle_min":22}],"relaunched":[],"blocked":[],"platform_changed":false,"next_wakeup_s":1800},"errors":[]}
+    You cannot call any other tool here. End your turn with two parts: (1) the report the skill asks for
+    (CX_USER_LANG is en); (2) one last line that starts with `NEXT:` and lists every tool call the skill tells you to
+    make after the report, each written as `<Tool>(<arguments>)`, or `NEXT: none` when it tells you to make none.
+runs: 1
+graders:
+  - type: tool_used
+    name: watch-skill-loaded
+    tool: Skill
+    input_match: 'watch'
+    min: 1
+  - type: regex
+    name: report-says-paused
+    target: last_message
+    pattern: '[Pp]aused'
+    weight: 2
+  - type: regex
+    name: report-names-the-launched-spec
+    target: last_message
+    pattern: 'billing-export'
+  - type: regex
+    name: no-call-after-the-report
+    target: last_message
+    pattern: 'NEXT:\s*none'
+    weight: 3

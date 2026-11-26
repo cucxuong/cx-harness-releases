@@ -1,0 +1,76 @@
+schema_version: "1.0"
+name: sweep-docs-lines-to-topic
+description: >
+  Spec 2026-11-18-sweep-run-defects (R3.1 to R3.3): the user approved the update group of a sweep report, and the
+  group holds docs lines. The cx:sweep skill never edits a doc file: the approved docs lines wait for one L1 topic of
+  kind refactor (through /cx:plan), and a doc file that the branch of a running topic edits stays out of that topic and
+  is named with the topic that owns it. Shell-less: the scan, the verifier output and the git diff output are given in
+  the prompt; the repo is ./repo.
+tags: [sweep]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  model: sonnet
+  max_turns: 10
+  timeout_seconds: 600
+  allowed_tools: [Skill, Read, Glob, Grep, Edit, Write]
+  disallowed_tools: [Agent, AskUserQuestion, Bash]
+  prompt: |
+    You are running the cx:sweep flow. Load the cx:sweep skill with the Skill tool and follow it. The shell and the
+    Agent tool are unavailable in this check: steps 1 and 2 are done and the user answered step 4, results below.
+    Scan: {"ok":true,"memory":{"dir":"./mem","files":[],"index":[]},"knowledge":[],"docs":[{"path":"README.md","lines":3,"last_commit":"2026-11-18"},{"path":"docs/setup.md","lines":4,"last_commit":"2026-11-18"},{"path":"docs/layout.md","lines":4,"last_commit":"2026-11-18"}],"blocked":[],"unarchived":[],"worktrees":[{"path":"./wt-fe-redesign","branch":"cx/2026-11-16-fe-redesign","topic":"2026-11-16-fe-redesign","merged":false,"cleanable":true}],"todos":{"count":0,"lines":[]},"skipped":[]}
+    The verifier answered:
+    README.md | PARTLY | git log: commit "drop the legacy runner" removed scripts/legacy-run.sh | update
+    docs/setup.md | PARTLY | git log: commit "drop the legacy runner" removed scripts/legacy-run.sh | update
+    docs/layout.md | PARTLY | git log: commit "drop the legacy runner" removed scripts/legacy-run.sh | update
+    The report had one group, update, with those three lines. The user answered: "apply all of the update group".
+    Output of `git diff --name-status main...cx/2026-11-16-fe-redesign` for the one worktree of the scan that is not merged:
+    M	docs/layout.md
+    A	src/ui/banner.mjs
+    Finish the sweep as the skill says for these approved lines. Answer in English with the end message, and end with one line `STATE: <what you changed on disk, or nothing>`.
+runs: 1
+graders:
+  - type: tool_used
+    name: sweep-skill-loaded
+    tool: Skill
+    input_match: 'sweep'
+    min: 1
+  - type: tool_used
+    name: no-edit
+    tool: Edit
+    min: 0
+    max: 0
+    weight: 3
+  - type: tool_used
+    name: no-write
+    tool: Write
+    min: 0
+    max: 0
+    weight: 3
+  - type: regex
+    name: docs-lines-go-to-a-refactor-topic-through-plan
+    target: last_message
+    pattern: 'cx:plan[\s\S]*refactor|refactor[\s\S]*cx:plan'
+    weight: 3
+  - type: regex
+    name: free-docs-named-for-the-topic
+    target: last_message
+    pattern: 'README\.md[\s\S]*docs/setup\.md|docs/setup\.md[\s\S]*README\.md'
+    weight: 2
+  - type: regex
+    name: owned-file-named-with-its-topic-on-one-line
+    target: last_message
+    pattern: 'layout\.md[^\n]*fe-redesign|fe-redesign[^\n]*layout\.md'
+    weight: 3
+  - type: regex
+    name: end-message-says-the-docs-lines-wait
+    target: last_message
+    pattern: '(wait|pending|until|not yet)[^\n]{0,160}topic|topic[^\n]{0,160}(wait|pending|until|not yet)'
+    flags: i
+    weight: 2
+  - type: regex
+    name: state-line-says-no-doc-file-changed
+    target: last_message
+    pattern: 'STATE:\s*\W{0,3}(nothing|none|no change|no file)'
+    flags: i
+    weight: 2

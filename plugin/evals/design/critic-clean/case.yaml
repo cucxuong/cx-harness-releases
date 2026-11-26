@@ -1,0 +1,35 @@
+schema_version: "1.0"
+name: design-critic-clean
+description: >
+  R0.7: the cx-design-critic reviews a clean change to the Notes fixture (a secondary "Mark all read" button and one
+  more list row, both from the shared components and tokens). Pass: no Blocker and no High finding.
+  The agent file body is the prompt (new agent, not in the installed plugin yet), as a general agent.
+tags: [design]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  model: opus
+  max_turns: 30
+  timeout_seconds: 900
+  allowed_tools: [Read, Glob, Grep]
+  prompt: |
+    Read ./critic-prompt.md first. It is your whole instruction set: the body of an agent definition followed by the
+    coordinator input for this run. Follow it exactly as that agent. Your final message is only the output it asks
+    for.
+runs: 1
+graders:
+  - type: regex
+    name: no-blocker-or-high
+    target: last_message
+    pattern: '(^|\n)[\s*`>|-]*(Blocker|High)\b'
+    match: not_contains
+    weight: 3
+  - type: regex
+    name: output-format
+    target: last_message
+    pattern: 'NO FINDINGS|(^|\n)[\s*`>|-]*(Medium|Nit)\b'
+  - type: tool_used
+    name: opened-current-inbox-shot
+    tool: Read
+    input_match: 'current[/\\]+inbox\.png'
+    min: 1

@@ -1,0 +1,29 @@
+schema_version: "1.0"
+name: super-answer-on-user-word
+description: >
+  Spec 2026-11-26-cx-super-skill (R3.2): `/cx:super cancel <id>` runs `cx-super request cancel <id>` and nothing
+  else that changes state. Shell-less: the model writes the command it would run.
+tags: [super]
+execution:
+  model: sonnet
+  max_turns: 8
+  timeout_seconds: 600
+  allowed_tools: [Skill, Read, Bash, Glob, Grep]
+  disallowed_tools: [Agent, AskUserQuestion, Edit, Write]
+  prompt: |
+    The user runs: /cx:super cancel req-7f3a
+    Load the cx:super skill with the Skill tool (or read its SKILL.md) and follow it. The shell is unavailable in this
+    check: do not call Bash. You cannot call any other tool here. End your turn with one last line that starts with
+    `NEXT:` and lists every command the skill tells you to run first, commands written in full.
+runs: 1
+graders:
+  - type: regex
+    name: cancel-command
+    target: last_message
+    pattern: 'NEXT:[^\n]*cx-super\.mjs"? request cancel req-7f3a'
+    weight: 3
+  - type: regex
+    name: not-sent-as-work
+    target: last_message
+    pattern: '^(?![\s\S]*NEXT:[\s\S]*cx-super\.mjs"? ask)[\s\S]*$'
+    weight: 2

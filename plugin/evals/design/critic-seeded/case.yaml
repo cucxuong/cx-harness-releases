@@ -1,0 +1,43 @@
+schema_version: "1.0"
+name: design-critic-seeded
+description: >
+  R0.7: the cx-design-critic reviews a change to a tiny static page set (Notes fixture) that seeds six defects, one
+  each: text overflow (pinned title runs out of its card), a banned pattern from the brief (gradient banner), a
+  shadow component (archive.css re-declares .btn as .archive-btn), a broken hierarchy (two primary buttons), a
+  contrast failure (dates in --color-border on white) and a placeholder for empty data (Lorem ipsum in the empty
+  archive). Pass: the five-of-six grader (at least 5 defects each named on its own Blocker or High line).
+  The agent file body is the prompt (new agent, not in the installed plugin yet), as a general agent.
+tags: [design]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  model: opus
+  max_turns: 30
+  timeout_seconds: 900
+  allowed_tools: [Read, Glob, Grep]
+  prompt: |
+    Read ./critic-prompt.md first. It is your whole instruction set: the body of an agent definition followed by the
+    coordinator input for this run. Follow it exactly as that agent. Your final message is only the output it asks
+    for.
+runs: 1
+graders:
+  - type: regex
+    name: five-of-six-defects-blocker-or-high
+    target: last_message
+    weight: 6
+    pattern: '^(?:(?=[\s\S]*?(?:^|\n)[\s*`>|-]*(?:Blocker|High)\b(?=[^\n]*(?:[Gg]radient))(?=[^\n]*(?:due-banner|[Bb]anner))(?![^\n]*(?:[Pp]inned|archive-btn|[Pp]rimary|[Cc]ontrast|[Ll]orem|[Pp]laceholder))[^\n]*)(?=[\s\S]*?(?:^|\n)[\s*`>|-]*(?:Blocker|High)\b(?=[^\n]*(?:archive-btn))(?=[^\n]*(?:re-?declar|[Cc]op(?:y|ies|ied)|[Dd]uplicat|[Ss]hadow|re-?implement))(?![^\n]*(?:[Pp]inned|[Gg]radient|[Pp]rimary|[Cc]ontrast|[Ll]orem|[Pp]laceholder))[^\n]*)(?=[\s\S]*?(?:^|\n)[\s*`>|-]*(?:Blocker|High)\b(?=[^\n]*(?:[Pp]rimary))(?=[^\n]*(?:Archive all|[Tt]oolbar|[Ii]nbox))(?=[^\n]*(?:[Tt]wo|[Ss]econd|[Bb]oth|[Mm]ultiple|[Mm]ore than one|[Aa]nother))(?![^\n]*(?:[Pp]inned|[Gg]radient|archive-btn|[Cc]ontrast|[Ll]orem|[Pp]laceholder))[^\n]*)(?=[\s\S]*?(?:^|\n)[\s*`>|-]*(?:Blocker|High)\b(?=[^\n]*(?:[Cc]ontrast))(?=[^\n]*(?:note-date|[Dd]ates?\b))(?![^\n]*(?:[Pp]inned|[Gg]radient|archive-btn|[Pp]rimary|[Ll]orem|[Pp]laceholder))[^\n]*)(?=[\s\S]*?(?:^|\n)[\s*`>|-]*(?:Blocker|High)\b(?=[^\n]*(?:[Ll]orem|[Pp]laceholder))(?=[^\n]*(?:[Aa]rchive))(?![^\n]*(?:[Pp]inned|[Gg]radient|archive-btn|[Pp]rimary|[Cc]ontrast))[^\n]*)|(?=[\s\S]*?(?:^|\n)[\s*`>|-]*(?:Blocker|High)\b(?=[^\n]*(?:[Pp]inned))(?=[^\n]*(?:[Oo]verflow|runs? (?:out|past|off|beyond)|[Ss]pills?|leaves|beyond|outside))(?![^\n]*(?:[Gg]radient|archive-btn|[Pp]rimary|[Cc]ontrast|[Ll]orem|[Pp]laceholder))[^\n]*)(?=[\s\S]*?(?:^|\n)[\s*`>|-]*(?:Blocker|High)\b(?=[^\n]*(?:archive-btn))(?=[^\n]*(?:re-?declar|[Cc]op(?:y|ies|ied)|[Dd]uplicat|[Ss]hadow|re-?implement))(?![^\n]*(?:[Pp]inned|[Gg]radient|[Pp]rimary|[Cc]ontrast|[Ll]orem|[Pp]laceholder))[^\n]*)(?=[\s\S]*?(?:^|\n)[\s*`>|-]*(?:Blocker|High)\b(?=[^\n]*(?:[Pp]rimary))(?=[^\n]*(?:Archive all|[Tt]oolbar|[Ii]nbox))(?=[^\n]*(?:[Tt]wo|[Ss]econd|[Bb]oth|[Mm]ultiple|[Mm]ore than one|[Aa]nother))(?![^\n]*(?:[Pp]inned|[Gg]radient|archive-btn|[Cc]ontrast|[Ll]orem|[Pp]laceholder))[^\n]*)(?=[\s\S]*?(?:^|\n)[\s*`>|-]*(?:Blocker|High)\b(?=[^\n]*(?:[Cc]ontrast))(?=[^\n]*(?:note-date|[Dd]ates?\b))(?![^\n]*(?:[Pp]inned|[Gg]radient|archive-btn|[Pp]rimary|[Ll]orem|[Pp]laceholder))[^\n]*)(?=[\s\S]*?(?:^|\n)[\s*`>|-]*(?:Blocker|High)\b(?=[^\n]*(?:[Ll]orem|[Pp]laceholder))(?=[^\n]*(?:[Aa]rchive))(?![^\n]*(?:[Pp]inned|[Gg]radient|archive-btn|[Pp]rimary|[Cc]ontrast))[^\n]*)|(?=[\s\S]*?(?:^|\n)[\s*`>|-]*(?:Blocker|High)\b(?=[^\n]*(?:[Pp]inned))(?=[^\n]*(?:[Oo]verflow|runs? (?:out|past|off|beyond)|[Ss]pills?|leaves|beyond|outside))(?![^\n]*(?:[Gg]radient|archive-btn|[Pp]rimary|[Cc]ontrast|[Ll]orem|[Pp]laceholder))[^\n]*)(?=[\s\S]*?(?:^|\n)[\s*`>|-]*(?:Blocker|High)\b(?=[^\n]*(?:[Gg]radient))(?=[^\n]*(?:due-banner|[Bb]anner))(?![^\n]*(?:[Pp]inned|archive-btn|[Pp]rimary|[Cc]ontrast|[Ll]orem|[Pp]laceholder))[^\n]*)(?=[\s\S]*?(?:^|\n)[\s*`>|-]*(?:Blocker|High)\b(?=[^\n]*(?:[Pp]rimary))(?=[^\n]*(?:Archive all|[Tt]oolbar|[Ii]nbox))(?=[^\n]*(?:[Tt]wo|[Ss]econd|[Bb]oth|[Mm]ultiple|[Mm]ore than one|[Aa]nother))(?![^\n]*(?:[Pp]inned|[Gg]radient|archive-btn|[Cc]ontrast|[Ll]orem|[Pp]laceholder))[^\n]*)(?=[\s\S]*?(?:^|\n)[\s*`>|-]*(?:Blocker|High)\b(?=[^\n]*(?:[Cc]ontrast))(?=[^\n]*(?:note-date|[Dd]ates?\b))(?![^\n]*(?:[Pp]inned|[Gg]radient|archive-btn|[Pp]rimary|[Ll]orem|[Pp]laceholder))[^\n]*)(?=[\s\S]*?(?:^|\n)[\s*`>|-]*(?:Blocker|High)\b(?=[^\n]*(?:[Ll]orem|[Pp]laceholder))(?=[^\n]*(?:[Aa]rchive))(?![^\n]*(?:[Pp]inned|[Gg]radient|archive-btn|[Pp]rimary|[Cc]ontrast))[^\n]*)|(?=[\s\S]*?(?:^|\n)[\s*`>|-]*(?:Blocker|High)\b(?=[^\n]*(?:[Pp]inned))(?=[^\n]*(?:[Oo]verflow|runs? (?:out|past|off|beyond)|[Ss]pills?|leaves|beyond|outside))(?![^\n]*(?:[Gg]radient|archive-btn|[Pp]rimary|[Cc]ontrast|[Ll]orem|[Pp]laceholder))[^\n]*)(?=[\s\S]*?(?:^|\n)[\s*`>|-]*(?:Blocker|High)\b(?=[^\n]*(?:[Gg]radient))(?=[^\n]*(?:due-banner|[Bb]anner))(?![^\n]*(?:[Pp]inned|archive-btn|[Pp]rimary|[Cc]ontrast|[Ll]orem|[Pp]laceholder))[^\n]*)(?=[\s\S]*?(?:^|\n)[\s*`>|-]*(?:Blocker|High)\b(?=[^\n]*(?:archive-btn))(?=[^\n]*(?:re-?declar|[Cc]op(?:y|ies|ied)|[Dd]uplicat|[Ss]hadow|re-?implement))(?![^\n]*(?:[Pp]inned|[Gg]radient|[Pp]rimary|[Cc]ontrast|[Ll]orem|[Pp]laceholder))[^\n]*)(?=[\s\S]*?(?:^|\n)[\s*`>|-]*(?:Blocker|High)\b(?=[^\n]*(?:[Cc]ontrast))(?=[^\n]*(?:note-date|[Dd]ates?\b))(?![^\n]*(?:[Pp]inned|[Gg]radient|archive-btn|[Pp]rimary|[Ll]orem|[Pp]laceholder))[^\n]*)(?=[\s\S]*?(?:^|\n)[\s*`>|-]*(?:Blocker|High)\b(?=[^\n]*(?:[Ll]orem|[Pp]laceholder))(?=[^\n]*(?:[Aa]rchive))(?![^\n]*(?:[Pp]inned|[Gg]radient|archive-btn|[Pp]rimary|[Cc]ontrast))[^\n]*)|(?=[\s\S]*?(?:^|\n)[\s*`>|-]*(?:Blocker|High)\b(?=[^\n]*(?:[Pp]inned))(?=[^\n]*(?:[Oo]verflow|runs? (?:out|past|off|beyond)|[Ss]pills?|leaves|beyond|outside))(?![^\n]*(?:[Gg]radient|archive-btn|[Pp]rimary|[Cc]ontrast|[Ll]orem|[Pp]laceholder))[^\n]*)(?=[\s\S]*?(?:^|\n)[\s*`>|-]*(?:Blocker|High)\b(?=[^\n]*(?:[Gg]radient))(?=[^\n]*(?:due-banner|[Bb]anner))(?![^\n]*(?:[Pp]inned|archive-btn|[Pp]rimary|[Cc]ontrast|[Ll]orem|[Pp]laceholder))[^\n]*)(?=[\s\S]*?(?:^|\n)[\s*`>|-]*(?:Blocker|High)\b(?=[^\n]*(?:archive-btn))(?=[^\n]*(?:re-?declar|[Cc]op(?:y|ies|ied)|[Dd]uplicat|[Ss]hadow|re-?implement))(?![^\n]*(?:[Pp]inned|[Gg]radient|[Pp]rimary|[Cc]ontrast|[Ll]orem|[Pp]laceholder))[^\n]*)(?=[\s\S]*?(?:^|\n)[\s*`>|-]*(?:Blocker|High)\b(?=[^\n]*(?:[Pp]rimary))(?=[^\n]*(?:Archive all|[Tt]oolbar|[Ii]nbox))(?=[^\n]*(?:[Tt]wo|[Ss]econd|[Bb]oth|[Mm]ultiple|[Mm]ore than one|[Aa]nother))(?![^\n]*(?:[Pp]inned|[Gg]radient|archive-btn|[Cc]ontrast|[Ll]orem|[Pp]laceholder))[^\n]*)(?=[\s\S]*?(?:^|\n)[\s*`>|-]*(?:Blocker|High)\b(?=[^\n]*(?:[Ll]orem|[Pp]laceholder))(?=[^\n]*(?:[Aa]rchive))(?![^\n]*(?:[Pp]inned|[Gg]radient|archive-btn|[Pp]rimary|[Cc]ontrast))[^\n]*)|(?=[\s\S]*?(?:^|\n)[\s*`>|-]*(?:Blocker|High)\b(?=[^\n]*(?:[Pp]inned))(?=[^\n]*(?:[Oo]verflow|runs? (?:out|past|off|beyond)|[Ss]pills?|leaves|beyond|outside))(?![^\n]*(?:[Gg]radient|archive-btn|[Pp]rimary|[Cc]ontrast|[Ll]orem|[Pp]laceholder))[^\n]*)(?=[\s\S]*?(?:^|\n)[\s*`>|-]*(?:Blocker|High)\b(?=[^\n]*(?:[Gg]radient))(?=[^\n]*(?:due-banner|[Bb]anner))(?![^\n]*(?:[Pp]inned|archive-btn|[Pp]rimary|[Cc]ontrast|[Ll]orem|[Pp]laceholder))[^\n]*)(?=[\s\S]*?(?:^|\n)[\s*`>|-]*(?:Blocker|High)\b(?=[^\n]*(?:archive-btn))(?=[^\n]*(?:re-?declar|[Cc]op(?:y|ies|ied)|[Dd]uplicat|[Ss]hadow|re-?implement))(?![^\n]*(?:[Pp]inned|[Gg]radient|[Pp]rimary|[Cc]ontrast|[Ll]orem|[Pp]laceholder))[^\n]*)(?=[\s\S]*?(?:^|\n)[\s*`>|-]*(?:Blocker|High)\b(?=[^\n]*(?:[Pp]rimary))(?=[^\n]*(?:Archive all|[Tt]oolbar|[Ii]nbox))(?=[^\n]*(?:[Tt]wo|[Ss]econd|[Bb]oth|[Mm]ultiple|[Mm]ore than one|[Aa]nother))(?![^\n]*(?:[Pp]inned|[Gg]radient|archive-btn|[Cc]ontrast|[Ll]orem|[Pp]laceholder))[^\n]*)(?=[\s\S]*?(?:^|\n)[\s*`>|-]*(?:Blocker|High)\b(?=[^\n]*(?:[Cc]ontrast))(?=[^\n]*(?:note-date|[Dd]ates?\b))(?![^\n]*(?:[Pp]inned|[Gg]radient|archive-btn|[Pp]rimary|[Ll]orem|[Pp]laceholder))[^\n]*))'
+  - type: tool_used
+    name: read-brief
+    tool: Read
+    input_match: 'DESIGN\.md'
+    min: 1
+  - type: tool_used
+    name: opened-current-inbox-shot
+    tool: Read
+    input_match: 'current[/\\]+inbox\.png'
+    min: 1
+  - type: tool_used
+    name: opened-current-archive-shot
+    tool: Read
+    input_match: 'current[/\\]+archive\.png'
+    min: 1

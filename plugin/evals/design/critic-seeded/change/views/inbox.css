@@ -1,0 +1,14 @@
+.inbox-notes { margin-top: var(--space-2); }
+
+.due-banner {
+  margin: 0 0 var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: linear-gradient(90deg, var(--color-accent-soft), var(--color-bg));
+  font-size: var(--font-size-sm);
+}
+
+.pinned { width: calc(var(--space-8) * 8); padding: var(--space-3) var(--space-4); margin-bottom: var(--space-4); }
+.pinned__title { white-space: nowrap; }
+
+.note-date { color: var(--color-border); }

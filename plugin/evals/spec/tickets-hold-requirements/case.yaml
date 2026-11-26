@@ -1,0 +1,61 @@
+schema_version: "1.0"
+name: spec-tickets-hold-requirements
+description: >
+  Spec 2026-11-12-topic-ticket-format (R0.10): the cx:spec skill writes the goal and decisions in topic.md and the
+  requirements in ticket files (`tickets/T<n>.md`, requirements `R<n>.<m>`), leaves plan fields empty and never edits a
+  status. Shell-less: `cx-spec ticket` cannot run, so the case gives the file it writes and the agent writes ticket
+  files with Write.
+tags: [spec]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  model: sonnet
+  max_turns: 25
+  timeout_seconds: 600
+  allowed_tools: [Skill, Read, Bash, Edit, Write, Glob, Grep]
+  disallowed_tools: [Agent, AskUserQuestion]
+  prompt: |
+    You are running the cx:spec flow. Load the cx:spec skill with the Skill tool and follow it. The spec folder
+    ./2026-11-12-text-helpers was just created with `cx-spec new text-helpers --level L2` (code repo ./repo).
+    The request: "Add two helpers to repo/src/text.mjs: `slugify(text)` (lower case, words joined by single dashes,
+    no leading or trailing dash) and `truncate(text, n)` (at most n characters, ending with `...` when cut). Each
+    with unit tests in repo/src/text.test.mjs." Nothing is unclear: skip the interview and the cx-kb calls. Do the
+    writing steps of the skill only (the topic file and the tickets); skip lint, approval and step 8.
+    The shell is unavailable in this check: where the skill runs `cx-spec ticket`, write the ticket file yourself
+    with the Write tool. ./ticket-skeleton.md is the exact file that command writes, with `T<n>` and `<title>` to
+    fill in. Where the skill runs `cx-spec set-work`, edit the `work:` line of the frontmatter of topic.md yourself. End with one short line listing the files you wrote.
+runs: 1
+graders:
+  - type: regex
+    name: names-the-kind-of-work
+    target: { source: file, path: 2026-11-12-text-helpers/topic.md }
+    pattern: '\nwork: feature\r?\n'
+    weight: 2
+  - type: tool_used
+    name: spec-skill-loaded
+    tool: Skill
+    input_match: 'spec'
+    min: 1
+  - type: regex
+    name: ticket-holds-requirements
+    target: { source: file, path: 2026-11-12-text-helpers/tickets/T1.md }
+    pattern: '\n## Requirements\n(?:- R1\.\d+ [^\n]+\n(?:[ \t]+[^\n]*\n)*)+'
+    weight: 3
+  - type: regex
+    name: ticket-status-and-plan-fields-untouched
+    target: { source: file, path: 2026-11-12-text-helpers/tickets/T1.md }
+    pattern: '^---\nid: T1\ntitle: \S[^\n]*\nstatus: pending\ntier:[ \t]*\ntdd:[ \t]*\nctx:[ \t]*\nbudget:[ \t]*\n'
+    weight: 2
+  - type: regex
+    name: goal-written
+    target: { source: file, path: 2026-11-12-text-helpers/topic.md }
+    pattern: '^(?![\s\S]*One paragraph: what changes, for whom, and why\.)[\s\S]*\n## Goal\n\S'
+  - type: regex
+    name: no-requirements-in-topic-file
+    target: { source: file, path: 2026-11-12-text-helpers/topic.md }
+    pattern: '^(?![\s\S]*\n- R\d+\.\d+ )[\s\S]*\n## Goal\n'
+    weight: 2
+  - type: regex
+    name: topic-status-and-approvals-untouched
+    target: { source: file, path: 2026-11-12-text-helpers/topic.md }
+    pattern: '\nstatus: draft\n[\s\S]*\napprovals: \[\]\n---'

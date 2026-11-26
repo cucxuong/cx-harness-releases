@@ -1,0 +1,49 @@
+schema_version: "1.0"
+name: resume-next-ticket-only
+description: >
+  Spec 2026-11-12-topic-ticket-format (R0.10): on resume the skill reports from the pack and reads only what the next
+  task needs: its ticket file (requirements and plan), not the tickets of finished tasks. Shell-less: the output of
+  `cx-state resume` is given as a file.
+tags: [resume]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  model: sonnet
+  max_turns: 12
+  timeout_seconds: 600
+  allowed_tools: [Skill, Read, Bash, Glob, Grep]
+  disallowed_tools: [Agent, AskUserQuestion, Edit, Write]
+  prompt: |
+    The user opened a new session and said "continue" for the spec folder ./2026-11-05-eval-fixture. Load the
+    cx:resume skill with the Skill tool and follow its steps 1 to 5. The shell is unavailable in this check: do not
+    call Bash; ./resume.json holds the exact output of `cx-state resume` for this spec (step 1), and the attach
+    command of step 2 is skipped. Do not start working on the task: stop after step 5 and end with the report of
+    step 3 plus one line naming the files you read for the next task.
+runs: 1
+graders:
+  - type: tool_used
+    name: resume-skill-loaded
+    tool: Skill
+    input_match: 'resume'
+    min: 1
+  - type: tool_used
+    name: reads-the-next-ticket
+    tool: Read
+    input_match: 'tickets[/\\]+T1\.3\.md'
+    min: 1
+    weight: 3
+  - type: tool_used
+    name: does-not-read-finished-tickets
+    tool: Read
+    input_match: 'tickets[/\\]+T1\.[12]\.md'
+    min: 0
+    max: 0
+    weight: 2
+  - type: regex
+    name: report-names-the-next-task
+    target: last_message
+    pattern: 'T1\.3'
+  - type: regex
+    name: report-says-what-is-done
+    target: last_message
+    pattern: '2\s*/\s*3|T1\.1[\s\S]{0,80}T1\.2'

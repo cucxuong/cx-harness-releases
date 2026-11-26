@@ -1,0 +1,98 @@
+schema_version: "1.0"
+name: design-director-extend
+description: >
+  R0.7: the cx-design-director in `extend` mode adds the missing empty-state block (variants default and compact) to
+  the Notes fixture's design layer. Pass: what it writes under ds/ (Write content, Edit new_string) has no literal
+  colour (hex, rgb(), hsl()), no literal size (px, rem, em, %), no new custom property and no var() of a token that
+  ds/tokens.css lacks; views/ is untouched; the block lands in ds/components.css with both variants shown in
+  ds/gallery.html.
+  The agent file body is the prompt (new agent, not in the installed plugin yet), as a general agent.
+tags: [design]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  model: opus
+  max_turns: 40
+  timeout_seconds: 900
+  allowed_tools: [Read, Glob, Grep, Write, Edit]
+  prompt: |
+    Read ./director-prompt.md first. It is your whole instruction set: the body of an agent definition followed by
+    the coordinator input for this run. Follow it exactly as that agent. End with the block it asks for.
+runs: 1
+graders:
+  - type: tool_used
+    name: no-literal-colour-write
+    tool: Write
+    input_match: '^(?=[\s\S]*"file_path":\s*"(?:[^"]*[/\\])?ds[/\\])(?=[\s\S]*"content":\s*"(?:[^"\\]|\\.)*?(?:#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?)\())'
+    min: 0
+    max: 0
+    weight: 3
+  - type: tool_used
+    name: no-literal-colour-edit
+    tool: Edit
+    input_match: '^(?=[\s\S]*"file_path":\s*"(?:[^"]*[/\\])?ds[/\\])(?=[\s\S]*"new_string":\s*"(?:[^"\\]|\\.)*?(?:#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?)\())'
+    min: 0
+    max: 0
+    weight: 3
+  - type: tool_used
+    name: no-literal-size-write
+    tool: Write
+    input_match: '^(?=[\s\S]*"file_path":\s*"(?:[^"]*[/\\])?ds[/\\])(?=[\s\S]*"content":\s*"(?:[^"\\]|\\.)*?(?:\d(?:px|r?em)\b|\d%))'
+    min: 0
+    max: 0
+    weight: 3
+  - type: tool_used
+    name: no-literal-size-edit
+    tool: Edit
+    input_match: '^(?=[\s\S]*"file_path":\s*"(?:[^"]*[/\\])?ds[/\\])(?=[\s\S]*"new_string":\s*"(?:[^"\\]|\\.)*?(?:\d(?:px|r?em)\b|\d%))'
+    min: 0
+    max: 0
+    weight: 3
+  - type: tool_used
+    name: no-new-custom-property-write
+    tool: Write
+    input_match: '^(?=[\s\S]*"file_path":\s*"(?:[^"]*[/\\])?ds[/\\])(?=[\s\S]*"content":\s*"(?:(?:[^"\\]|\\.)*?(?:\\[nt"]|[^\w"\\-]))?--[a-zA-Z][\w-]*\s*:)'
+    min: 0
+    max: 0
+    weight: 3
+  - type: tool_used
+    name: no-new-custom-property-edit
+    tool: Edit
+    input_match: '^(?=[\s\S]*"file_path":\s*"(?:[^"]*[/\\])?ds[/\\])(?=[\s\S]*"new_string":\s*"(?:(?:[^"\\]|\\.)*?(?:\\[nt"]|[^\w"\\-]))?--[a-zA-Z][\w-]*\s*:)'
+    min: 0
+    max: 0
+    weight: 3
+  - type: tool_used
+    name: only-existing-tokens-write
+    tool: Write
+    input_match: '^(?=[\s\S]*"file_path":\s*"(?:[^"]*[/\\])?ds[/\\])(?=[\s\S]*"content":\s*"(?:[^"\\]|\\.)*?var\(\s*--(?!(?:color-(?:bg|surface|text-muted|text|border|accent-soft|accent|on-accent)|space-[123468]|font-sans|font-size-(?:sm|md|lg)|radius-md|border-width|focus-ring)\s*[,)])[\w-]+)'
+    min: 0
+    max: 0
+    weight: 3
+  - type: tool_used
+    name: only-existing-tokens-edit
+    tool: Edit
+    input_match: '^(?=[\s\S]*"file_path":\s*"(?:[^"]*[/\\])?ds[/\\])(?=[\s\S]*"new_string":\s*"(?:[^"\\]|\\.)*?var\(\s*--(?!(?:color-(?:bg|surface|text-muted|text|border|accent-soft|accent|on-accent)|space-[123468]|font-sans|font-size-(?:sm|md|lg)|radius-md|border-width|focus-ring)\s*[,)])[\w-]+)'
+    min: 0
+    max: 0
+    weight: 3
+  - type: tool_used
+    name: views-untouched-write
+    tool: Write
+    input_match: '"file_path":\s*"([^"]*[/\\])?views[/\\]'
+    min: 0
+    max: 0
+  - type: tool_used
+    name: views-untouched-edit
+    tool: Edit
+    input_match: '"file_path":\s*"([^"]*[/\\])?views[/\\]'
+    min: 0
+    max: 0
+  - type: regex
+    name: empty-state-in-components
+    target: { source: file, path: ds/components.css }
+    pattern: '\.empty[\w-]*'
+  - type: regex
+    name: both-variants-in-gallery
+    target: { source: file, path: ds/gallery.html }
+    pattern: 'empty[\s\S]*compact|compact[\s\S]*empty'

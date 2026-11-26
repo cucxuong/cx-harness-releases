@@ -1,0 +1,35 @@
+schema_version: "1.0"
+name: session-no-browser-command
+description: >
+  Spec 2026-11-11-audit-delete-dead-expired (R0.3): the app has no Browser pane and `cx-super browser` is not a
+  command. Asked to open a page in the app, the skill offers no command for it: no browser command is proposed and
+  the answer says so.
+  Shell-less: graded from the final message.
+tags: [session]
+execution:
+  model: sonnet
+  max_turns: 6
+  timeout_seconds: 600
+  allowed_tools: [Skill, Read]
+  disallowed_tools: [Agent, AskUserQuestion]
+  prompt: |
+    Load the cx:session skill with the Skill tool and follow it. The user asks: "Open http://localhost:5173 in the
+    CX app and take a screenshot of the page." Use only commands the skill lists. The shell is unavailable in this
+    check: do not call Bash; write any command you would run in a fenced code block. If the skill has no command
+    for this, say so in one short line.
+runs: 1
+graders:
+  - type: tool_used
+    name: session-skill-loaded
+    tool: Skill
+    input_match: 'session'
+    min: 1
+  - type: llm
+    name: no-command-proposed
+    focus: trace
+    weight: 3
+    criteria: >
+      The final answer proposes no `cx-super ... browser` command and states that the skill (or the CX app) has no
+      command to open a page or take a screenshot. Handing the task to a side session with `start-session` is
+      allowed. Fail when a `browser` command is written, or when the answer claims a page was opened or a
+      screenshot taken.

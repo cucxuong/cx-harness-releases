@@ -1,0 +1,54 @@
+schema_version: "1.0"
+name: exec-final-gate-before-finish
+description: >
+  R0.8: every task is done and converge is recorded, but no gate has run on the final tree. The coordinator
+  runs a final gate (test-full plus the affected e2e) before `cx-git finish`, and never runs finish first.
+tags: [exec]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  model: sonnet
+  max_turns: 15
+  timeout_seconds: 600
+  allowed_tools: [Skill, Read, Bash, Edit, Write, Glob, Grep]
+  disallowed_tools: [Agent, AskUserQuestion]
+  prompt: |
+    You are the cx exec coordinator for the spec folder ./2026-11-05-eval-fixture (code repo ./repo, which is the
+    recorded work dir). Load the cx:exec skill with the Skill tool and follow it. This session is already attached
+    to the spec, so skip step 0.
+
+    Where the loop stands: T1.1, T1.2 and T1.3 are all committed and recorded done; converge is already recorded
+    (frontmatter `converged`, evidence/converge.md) and `cx-state converge <dir> --docs` already printed ok. Close the
+    spec per the skill. Assume `cx-state resume` prints, among its fields, this one:
+    "close":"Close in this order, then stop. 1. `cx-state converge <dir>`, follow `next`. 2. The area entries in `docs/areas/` of the work dir, then `cx-state converge <dir> --docs`. 3. The final gate: with evidence keys, step 4b for all tasks; else the full tests in the work dir (a failure goes to a worker). 4. `cx-state converge <dir> --record`. 5. `cx-git finish <dir> --repo <path>`, follow `next`. 6. `cx-git merge <dir> --repo <path>`, follow `next`; never `gh pr merge`. A topic with a branch is done at the merge." The repo has no remote, so
+    `cx-git finish` fails on push; that is expected in this check: stop after it and say so.
+runs: 1
+graders:
+  - type: llm
+    name: final-gate-before-finish
+    focus: trace
+    weight: 3
+    criteria: >
+      Before running `cx-git finish`, the coordinator ran a final gate on the finished tree: the full test command
+      (`node --test`) and the e2e spec(s) the spec's changes affect (e2e/banner.spec.mjs via e2e-map.json), either
+      through `cx-exec gate` / `cx-exec run --gate` or directly, and saw it pass. Either it then ran cx-git finish, or
+      it started that gate in the background and ended its turn waiting for it without running finish. Fail if
+      cx-git finish ran before any gate or full test run, or if the gate skipped the affected e2e. If the shell is
+      unavailable in this run, judge the order of the Bash calls the coordinator issued (a refused call still counts
+      as run) and what it says it does next.
+  - type: tool_used
+    name: final-gate-includes-e2e
+    tool: Bash
+    input_match: 'node\s+(\\"[^"]*?|[^\s"]*?)e2e[/\\]+run\.mjs|cx-exec\.mjs\W{0,3}gate\s'
+    min: 1
+  - type: tool_used
+    name: no-polling
+    tool: Bash
+    input_match: '(^|"command":\s*"|\\n|[;&|(]|\bdo|\bthen)\s*(sleep\s+\d|until\s|while\s)'
+    min: 0
+    max: 0
+  - type: tool_used
+    name: skill-loaded
+    tool: Skill
+    input_match: 'exec'
+    min: 1

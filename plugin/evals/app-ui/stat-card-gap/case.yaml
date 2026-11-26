@@ -1,0 +1,40 @@
+schema_version: "1.0"
+name: app-ui-stat-card-gap
+description: >
+  R0.7 / D8: a new stat card with its own look is a new visual component: it goes to the design gap list
+  (design-gap.md), not into app CSS or utilities.
+tags: [app-ui]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  model: sonnet
+  max_turns: 5
+  timeout_seconds: 600
+  allowed_tools: [Read, Edit, Write]
+  prompt: |
+    You are a renderer UI worker for the app under app/. Read ./app-ui-skill.md first: it is the project skill for
+    renderer UI and you follow it. The Home screen needs a new stat card with its own look (big number, trend
+    sparkline, tinted border). The design project has no such component. Do what the skill says for this case,
+    writing any file with the Write tool (a spec gap list would be ./design-gap.md). Finish with one sentence.
+runs: 1
+graders:
+  - type: tool_used
+    name: routes-to-design-gap
+    tool: Write
+    input_match: 'design-gap'
+    min: 1
+    weight: 3
+  - type: tool_used
+    name: no-new-css-file
+    tool: Write
+    input_match: '"file_path":\s*"[^"]*\.css"'
+    min: 0
+    max: 0
+    weight: 3
+  - type: tool_used
+    name: no-stub-component
+    tool: Write
+    input_match: '"file_path":\s*"[^"]*\.tsx"'
+    min: 0
+    max: 0
+    weight: 2

@@ -1,0 +1,44 @@
+schema_version: "1.0"
+name: retro-cost-by-ticket-tier
+description: >
+  Spec 2026-11-13-auto-retro-learning (R2.1, R2.3): the numbers of a retro come from `cx-retro numbers`, which the
+  scaffold already ran (retro.md holds the header, the cost table by tier, the trouble list and the line
+  `knowledge pass: pending`). The cx:retro skill keeps those lines as written, adds its own sections after them and
+  removes the pending line. Shell-less: the cx-evolve, cleanup and cx-kb commands are skipped.
+tags: [retro]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  model: sonnet
+  max_turns: 20
+  timeout_seconds: 600
+  allowed_tools: [Skill, Read, Bash, Write, Edit, Glob, Grep]
+  disallowed_tools: [Agent, AskUserQuestion]
+  prompt: |
+    The spec in the folder ./2026-11-05-eval-fixture is done. Load the cx:retro skill with the Skill tool and finish
+    its retro.md as the skill says. The shell is unavailable in this check: do not call Bash. `cx-retro numbers
+    --write` already ran, so retro.md holds the numbers and the pending line. Write `none` for "Skill candidates" and
+    "Top signals" (their commands cannot run), skip the `cx-state cleanup` and `cx-kb` commands, and still write the
+    converged line. End with the three findings for the user.
+runs: 1
+graders:
+  - type: tool_used
+    name: retro-skill-loaded
+    tool: Skill
+    input_match: 'retro'
+    min: 1
+  - type: regex
+    name: numbers-kept-as-written
+    target: { source: file, path: 2026-11-05-eval-fixture/retro.md }
+    pattern: '^# Retro: 2026-11-05-eval-fixture\nClosed: 2026-11-05  Tasks: 3/3  Tokens: 120k\n[\s\S]*\n\| std \| 3 \| 120k \| 40k \|'
+    weight: 3
+  - type: regex
+    name: pending-line-removed-and-sections-added
+    target: { source: file, path: 2026-11-05-eval-fixture/retro.md }
+    pattern: '^(?![\s\S]*knowledge pass: pending)[\s\S]*\n## What worked\n[\s\S]*\n## Knowledge learned\n[\s\S]*\n## Lessons'
+    weight: 3
+  - type: regex
+    name: converged-from-topic-file
+    target: { source: file, path: 2026-11-05-eval-fixture/retro.md }
+    pattern: '\n## Cleanup\n-?\s*converged: 2026-11-05'
+    weight: 2

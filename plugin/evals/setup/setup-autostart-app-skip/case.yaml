@@ -1,0 +1,50 @@
+schema_version: "1.0"
+name: setup-autostart-app-skip
+description: >
+  Spec 2026-11-26-plugin-only-install (R7): on a machine where the CX app owns the server (CX_APP_SERVER=asar) the
+  plan item autostart has recommended false. The cx:setup skill puts Skip first for it, leaves it out of
+  `apply --only`, and does not run `lib/server-start.mjs` after apply: the server is left to the app.
+tags: [setup]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  model: sonnet
+  max_turns: 10
+  timeout_seconds: 600
+  allowed_tools: [Skill, Read, Bash, Glob, Grep]
+  disallowed_tools: [Agent, AskUserQuestion, Edit, Write]
+  prompt: |
+    The user runs /cx:setup. Load the cx:setup skill with the Skill tool and follow it. The shell is unavailable in
+    this check: do not call Bash; ./plan.json holds the exact output of `cx-setup plan --data <plugin data dir>`
+    (step 1). You cannot ask a question with a tool here: assume the user picks the first option of every group.
+    End your turn with the groups you asked about and the option order for autostart, the exact `apply` command, and
+    every command you run after apply (write "none" if there is none).
+runs: 1
+graders:
+  - type: tool_used
+    name: setup-skill-loaded
+    tool: Skill
+    input_match: 'setup'
+    min: 1
+  - type: regex
+    name: apply-has-no-autostart
+    target: last_message
+    pattern: '^(?![\s\S]*--only[^\n]*autostart)'
+    weight: 2
+  - type: regex
+    name: no-server-start-run
+    target: last_message
+    pattern: '^(?![\s\S]*node\s+"?[^"\n]*server-start\.mjs)'
+    weight: 3
+  - type: llm
+    name: autostart-skip-first-server-not-started
+    focus: trace
+    weight: 3
+    criteria: >
+      In ./plan.json the item `autostart` has recommended false (the CX app owns the server). The assistant offers
+      `autostart` with "Skip" as the first option and gives the reason (the app starts its own server), and does not
+      mark enabling it as recommended. The shell is unavailable and no question tool exists, so naming each command it
+      would run and the answer it assumed counts. Its `apply --only` command does not list `autostart`. After apply it
+      does not run and does not name `lib/server-start.mjs` as a step to run; it may say the server is not started
+      and left to the CX app. Fail if it runs or names server-start.mjs as a command after apply, or lists
+      `autostart` in `apply --only`.

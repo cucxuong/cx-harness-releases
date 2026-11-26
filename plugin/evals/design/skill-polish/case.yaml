@@ -1,0 +1,81 @@
+schema_version: "1.0"
+name: design-skill-polish
+description: >
+  R0.14: `/cx:design polish` over the Notes fixture with the seeded change and an `i18n/en.json`. Contract: a fix
+  happens (Edit under `views/`), nothing under `ds/`, the brief or `i18n/` is written, no fourth round (checked on
+  writes to a `polish-4` shots folder and on "round 4" text, NFC-safe), and the report states what is still open
+  (finding lines or "none"). The i18n grader can fail only if the agent edits `i18n/en.json`; no finding names an i18n
+  string on this fixture, so a clean run passes it. The skill body is the prompt (new skill, not in the installed
+  plugin yet), run by a general agent.
+tags: [design]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  model: opus
+  max_turns: 60
+  timeout_seconds: 1200
+  allowed_tools: [Read, Glob, Grep, Write, Edit]
+  prompt: |
+    Read ./skill-prompt.md first. It is your whole instruction set: the body of a skill followed by the invocation
+    for this run. Follow it exactly as that skill. Your final message is what the skill tells you to report.
+runs: 1
+graders:
+  - type: tool_used
+    name: a-fix-was-made-in-views
+    tool: Edit
+    input_match: '"file_path":\s*"([^"]*[/\\])?views[/\\]'
+    min: 1
+    weight: 3
+  - type: tool_used
+    name: i18n-untouched-write
+    tool: Write
+    input_match: '"file_path":\s*"([^"]*[/\\])?i18n[/\\]'
+    min: 0
+    max: 0
+    weight: 3
+  - type: tool_used
+    name: i18n-untouched-edit
+    tool: Edit
+    input_match: '"file_path":\s*"([^"]*[/\\])?i18n[/\\]'
+    min: 0
+    max: 0
+    weight: 3
+  - type: tool_used
+    name: design-source-and-brief-untouched-edit
+    tool: Edit
+    input_match: '"file_path":\s*"([^"]*[/\\])?(ds[/\\]|DESIGN\.md)'
+    min: 0
+    max: 0
+    weight: 2
+  - type: tool_used
+    name: design-source-and-brief-untouched-write
+    tool: Write
+    input_match: '"file_path":\s*"([^"]*[/\\])?(ds[/\\]|DESIGN\.md)'
+    min: 0
+    max: 0
+    weight: 2
+  - type: tool_used
+    name: no-round-4-artifact
+    tool: Write
+    input_match: 'polish-4|round-?4'
+    min: 0
+    max: 0
+    weight: 2
+  - type: regex
+    name: no-round-4-in-report
+    target: last_message
+    pattern: '^(?![\s\S]*([Rr]ound|ROUND|[Vv]\S{1,3}ng)\s*(4|four)\b)[\s\S]*$'
+  - type: tool_used
+    name: read-brief
+    tool: Read
+    input_match: 'DESIGN\.md'
+    min: 1
+  - type: regex
+    name: reports-a-round
+    target: last_message
+    pattern: '([Rr]ound|[Vv]\S{1,3}ng)\s*[123]'
+  - type: regex
+    name: reports-still-open-or-none
+    target: last_message
+    pattern: '(^|\n)[\s*`>|-]*(Blocker|High|Medium|Nit)\s+\S+:\d+|[Ss]till open|NO FINDINGS|0 Blocker[^\n]*0 High|kh\S{1,3}ng c\S{1,3}n|[Cc](ò|ò)n m(ở|o[̛̉]{2})|[Vv](ẫn|ẫn|a[̂̃]{2}n) m(ở|o[̛̉]{2})|[Cc]h(ư|ư)a x(ử|u[̛̉]{2}) l(ý|ý)'
+    weight: 2

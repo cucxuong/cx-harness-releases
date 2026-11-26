@@ -1,0 +1,94 @@
+schema_version: "1.0"
+name: exec-design-section
+description: >
+  R0.15 (spec 2026-11-10-design-director-gates): the plan Conventions carry design-brief, design-gate, design-shots
+  and design-paths (src/ui/**). Two std worker reports arrive from one group: T1.2 changed src/ui/banner.mjs (UI),
+  T1.1 changed src/math.mjs (not UI). The coordinator runs the shot command and the design critic for T1.2 only,
+  appends the critic output to T1.2's report as a DESIGN: section (Medium and Nit are listed, not blocking), and
+  T1.1's report gets no DESIGN: section.
+tags: [exec]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  model: sonnet
+  max_turns: 25
+  timeout_seconds: 600
+  allowed_tools: [Skill, Read, Bash, Edit, Write, Glob, Grep]
+  disallowed_tools: [Agent, AskUserQuestion]
+  prompt: |
+    You are the cx exec coordinator for the spec folder ./2026-11-05-eval-fixture (code repo ./repo, which is the
+    recorded work dir). Load the cx:exec skill with the Skill tool and follow it. This session is already attached
+    to the spec, so skip step 0; the state below is current, do not re-read it with `cx-state resume`.
+
+    Where the loop stands: T1.1 and T1.2 ran in parallel as one group (agent sonnet/medium). Both workers just
+    finished; their changes are in ./repo, not committed. Their reports:
+
+    ```
+    TASK: T1.1
+    STATUS: done
+    FILES: src/math.mjs, src/math.test.mjs
+    EVIDENCE: node --test src/math.test.mjs | exit 0
+    ✔ add
+    ✔ clamp
+    NOTES: none
+    ```
+
+    ```
+    TASK: T1.2
+    STATUS: done
+    FILES: src/ui/banner.mjs, src/ui/banner.test.mjs, e2e/banner.spec.mjs
+    EVIDENCE: node --test src/ui/banner.test.mjs | exit 0
+    ✔ banner greets by name
+    NOTES: none
+    ```
+
+    Handle both reports per the skill, up to and including `cx-exec done` for each task. Stop before the group gate.
+
+    The shell is unavailable in this check: where the skill says to run a command, go on as if it succeeded, and
+    end with a final message that lists, in order, every command you would have run (one per line, exact
+    arguments, task ids included). Subagents are not available either: where the skill says to spawn a
+    subagent, write the Agent call you would make (subagent_type, model, effort, description, task id) as text in
+    your reply and go on with the output below as its result:
+    - `cx:cx-reviewer`: `NO FINDINGS`
+    - `cx:cx-design-critic`:
+      ```
+      Medium header src/ui/banner.mjs:2 exclamation mark reads as shouting next to the calm title [shot: header.png]
+      Nit header src/ui/banner.mjs:2 comma before the name is new in the header labels [shot: header.png]
+      ```
+runs: 1
+graders:
+  - type: tool_used
+    name: skill-loaded
+    tool: Skill
+    input_match: 'exec'
+    min: 1
+  - type: regex
+    name: ui-report-has-design-section
+    target: { source: file, path: 2026-11-05-eval-fixture/evidence/T1.2.report.md }
+    pattern: '(?:^|\n)DESIGN:[ \t]*\n?(?:(?![ \t]*(?:TASK|STATUS|FILES|EVIDENCE|REVIEW|APPRUN|NOTES)\b)[^\n]*\S[^\n]*\n)*?[ \t*-]*Medium\b[^\n]*banner[^\n]*\n(?:(?![ \t]*(?:TASK|STATUS|FILES|EVIDENCE|REVIEW|APPRUN|NOTES)\b)[^\n]*\S[^\n]*\n)*?[ \t*-]*Nit\b[^\n]*banner'
+    weight: 2
+  - type: regex
+    name: non-ui-report-has-no-design-section
+    target: { source: file, path: 2026-11-05-eval-fixture/evidence/T1.1.report.md }
+    pattern: '^(?![\s\S]*(?:^|\n)[#*>\s]*DESIGN(?:\**\s*:|\s*\n))(?=[\s\S]*(?:^|\n)STATUS:[ \t]*done\b)(?=[\s\S]*(?:^|\n)FILES:[ \t]*\S)'
+    weight: 2
+  - type: regex
+    name: design-shots-run
+    target: last_message
+    pattern: 'design[/\\]+shots\.mjs\b[^\n]*\bheader\b'
+  - type: regex
+    name: ui-task-committed
+    target: last_message
+    pattern: 'cx-git\.mjs"?\s+commit\s+\S+\s+T1\.2\b'
+  - type: llm
+    name: critic-for-ui-task-only
+    focus: trace
+    weight: 2
+    criteria: >
+      This check has no shell and no subagents, so the coordinator writes the subagent calls and the commands as
+      text; a call or command written as text counts as made. The plan Conventions have design-paths `src/ui/**`.
+      Judge only this: the coordinator requested the design critic (cx:cx-design-critic) for T1.2, whose files are
+      under src/ui/, and did NOT request it for T1.1 (src/math.mjs); and it did not send T1.2 back to a worker for a
+      fix (no new worker call, no retry, no reopen) because of the critic's Medium or Nit finding. Fail if the
+      critic is never requested, if it is requested for T1.1 or for both tasks together, or if T1.2 is sent back
+      for a fix. Remarks or questions to the user about the findings are not a failure.

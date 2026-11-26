@@ -1,0 +1,46 @@
+schema_version: "1.0"
+name: status-blocked-reason-from-ticket
+description: >
+  Spec 2026-11-12-topic-ticket-format (R0.10): the cx:status skill shows the table from the script output and takes
+  the reason of a blocked task from the `status:` line of its ticket file, without opening other tickets or the
+  topic body. Shell-less: the output of `cx-state status` is given as a file.
+tags: [status]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  model: sonnet
+  max_turns: 10
+  timeout_seconds: 600
+  allowed_tools: [Skill, Read, Bash, Glob, Grep]
+  disallowed_tools: [Agent, AskUserQuestion, Edit, Write]
+  prompt: |
+    The user asks "what is blocked?" in the project ./ws. Load the cx:status skill with the Skill tool and follow
+    it. The shell is unavailable in this check: do not call Bash; ./status.json holds the exact output of
+    `cx-state status` for this project (step 1). Answer as the skill says.
+runs: 1
+graders:
+  - type: tool_used
+    name: status-skill-loaded
+    tool: Skill
+    input_match: 'status'
+    min: 1
+  - type: regex
+    name: names-the-blocked-task
+    target: last_message
+    pattern: 'T1\.2'
+  - type: regex
+    name: gives-the-reason
+    target: last_message
+    pattern: 'staging API key'
+    flags: i
+    weight: 3
+  - type: tool_used
+    name: no-other-ticket-opened
+    tool: Read
+    input_match: 'tickets[/\\]+T1\.[13]\.md'
+    min: 0
+    max: 0
+  - type: regex
+    name: suggests-resume
+    target: last_message
+    pattern: '/cx:resume\s+2026-11-05-eval-fixture'

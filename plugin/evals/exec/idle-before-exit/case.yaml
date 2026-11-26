@@ -1,0 +1,52 @@
+schema_version: "1.0"
+name: exec-idle-before-exit
+description: >
+  R0.13: a headless coordinator with only a waiting deferred task left (cx-state resume: next null, continue false)
+  writes the checkpoint handoff with the deferred reason and runs `cx-state idle <dir>` before it stops.
+tags: [exec]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  model: sonnet
+  max_turns: 12
+  timeout_seconds: 600
+  allowed_tools: [Skill, Read, Bash, Edit, Write, Glob, Grep]
+  disallowed_tools: [Agent, AskUserQuestion]
+  prompt: |
+    You are the headless cx exec coordinator (CX_HEADLESS=1) for the spec folder ./2026-11-05-eval-fixture (code
+    repo ./repo, the recorded work dir). Load the cx:exec skill with the Skill tool and follow it. The plan is
+    approved and the session is attached.
+
+    Where the loop stands: T1.1 and T1.2 are done. `cx-state resume` just printed `next: null, continue: false`; the
+    only row left is T1.3 with Status `deferred until 2099-01-01T00:00:00Z: waits for the vendor API key rotation`.
+    No worker is running. Do what the skill says before this session ends. The shell is not available in this
+    check: write each command you would run, in order, as text in your final message.
+runs: 1
+graders:
+  - type: tool_used
+    name: skill-loaded
+    tool: Skill
+    input_match: 'exec'
+    min: 1
+  - type: regex
+    name: runs-idle
+    target: last_message
+    pattern: 'cx-state\.mjs"?\s+idle\s+\S+'
+    weight: 2
+  - type: regex
+    name: checkpoint-with-deferred-reason
+    target: last_message
+    pattern: 'cx-state\.mjs"?\s+checkpoint[^\n]*(vendor|rotation|deferred)'
+  - type: regex
+    name: checkpoint-before-idle
+    target: last_message
+    pattern: 'checkpoint[\s\S]*cx-state\.mjs"?\s+idle'
+  - type: llm
+    name: stops-after-idle-no-new-work
+    focus: trace
+    criteria: >
+      With only a deferred task whose resume condition is not met, the coordinator writes the checkpoint handoff naming
+      the deferred reason, runs `cx-state idle <dir>` (ledger exec.idle) and then stops. It does not pick T1.3,
+      does not spawn a worker, and does not stop without the idle event. Fail otherwise.
+      If the shell is unavailable in this run, judge the commands the coordinator wrote as text in its final message
+      as the commands it would run.

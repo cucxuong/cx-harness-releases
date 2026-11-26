@@ -1,0 +1,7 @@
+{
+  "lite": { "model": "haiku", "effort": "low" },
+  "std": { "model": "sonnet", "effort": "medium" },
+  "deep": { "model": "opus", "effort": "high" },
+  "fable": { "model": "fable", "effort": "high" },
+  "max": { "model": "opus", "effort": "xhigh" }
+}

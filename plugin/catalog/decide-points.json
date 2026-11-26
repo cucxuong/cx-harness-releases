@@ -1,0 +1,468 @@
+{
+  "intake.level": {
+    "labels": {
+      "L0": "Question or chat; nothing to change",
+      "L1-inline": "Small change at one named place; do it now, no plan",
+      "L1-plan": "Small change but place unnamed or several places; short plan first",
+      "L2": "Needs a design decision before work starts",
+      "L3": "Change spans several projects or repositories",
+      "continue": "Reply to work already in progress",
+      "spike": "Shape or feasibility unknown; prototype in a throwaway worktree before a spec"
+    },
+    "questions": [
+      {
+        "id": "continues",
+        "type": "noul",
+        "text": "The message replies to or continues work already in progress.",
+        "criteria": {
+          "true": "Refers to the running task, answers its question, or says go on",
+          "false": "Starts a new topic or request"
+        }
+      },
+      {
+        "id": "asks_change",
+        "type": "noul",
+        "text": "The message asks for a change to files, code or configuration.",
+        "criteria": {
+          "true": "Asks to create, edit, delete, fix or run something that changes state",
+          "false": "Only asks a question or chats"
+        }
+      },
+      {
+        "id": "cross_project",
+        "type": "noul",
+        "text": "The requested change touches more than one project or repository.",
+        "criteria": {
+          "true": "Names or implies two or more projects or repos",
+          "false": "Stays inside one project"
+        }
+      },
+      {
+        "id": "feasibility_unknown",
+        "type": "noul",
+        "text": "The request asks whether something can work, or its shape is still unknown, so a prototype should answer it before a spec.",
+        "criteria": {
+          "true": "Asks if X can work at all, or cannot say what the result looks like until a prototype runs; comparing known design options is not enough",
+          "false": "What to build is known; only how or where remains"
+        }
+      },
+      {
+        "id": "needs_design",
+        "type": "noul",
+        "text": "The request needs a design decision before work starts.",
+        "criteria": {
+          "true": "Open choices about structure, API or behaviour remain",
+          "false": "What to do is already clear"
+        }
+      },
+      {
+        "id": "location_named",
+        "type": "noul",
+        "text": "The message names the file or exact place to change.",
+        "criteria": {
+          "true": "Gives a file, function or exact spot to edit",
+          "false": "Does not say where the change goes"
+        }
+      },
+      {
+        "id": "multi_place",
+        "type": "noul",
+        "text": "The message names or implies more than one place to change.",
+        "criteria": {
+          "true": "Several files, spots or occurrences",
+          "false": "A single place"
+        }
+      }
+    ],
+    "rule": "intake.level",
+    "mode": "on",
+    "timeoutMs": 2000,
+    "models": [
+      "haiku"
+    ]
+  },
+  "intake.nowait": {
+    "labels": {
+      "wait": "No instruction to skip approval",
+      "nowait": "User says not to wait for approval"
+    },
+    "questions": [
+      {
+        "id": "skip_approval",
+        "type": "noul",
+        "text": "The message tells the agent not to wait for approval.",
+        "criteria": {
+          "true": "Says to proceed without waiting, e.g. 'không cần đợi duyệt', 'don't wait for approval'",
+          "false": "Says nothing about skipping approval"
+        }
+      }
+    ],
+    "rule": "intake.nowait",
+    "mode": "on",
+    "timeoutMs": 2000,
+    "models": [
+      "haiku"
+    ]
+  },
+  "route.tier": {
+    "labels": {
+      "lite": "Mechanical edit or lookup; Haiku, low effort",
+      "std": "Normal implementation task; Sonnet, medium effort",
+      "deep": "Hard design, security or cross-file reasoning; Opus, high effort",
+      "max": "Hardest problems where a wrong answer is costly; Opus, xhigh effort"
+    },
+    "rule": "route.tier",
+    "questions": [
+      {
+        "id": "mechanical_edit",
+        "type": "noul",
+        "text": "The task is a mechanical edit or lookup with no real reasoning.",
+        "criteria": {
+          "true": "Rename, move, reformat or copy a known thing",
+          "false": "Needs thought about what to write"
+        }
+      },
+      {
+        "id": "cross_file_reasoning",
+        "type": "noul",
+        "text": "The task needs reasoning across several files or modules.",
+        "criteria": {
+          "true": "Must understand how several files interact",
+          "false": "Stays inside one file or a local change"
+        }
+      },
+      {
+        "id": "security_sensitive",
+        "type": "noul",
+        "text": "The task touches security, secrets, auth or irreversible data.",
+        "criteria": {
+          "true": "A mistake could leak data or break access",
+          "false": "No security impact"
+        }
+      },
+      {
+        "id": "open_design",
+        "type": "noul",
+        "text": "The task still has open design choices.",
+        "criteria": {
+          "true": "Structure, API or behaviour must be decided",
+          "false": "The approach is already fixed"
+        }
+      }
+    ],
+    "mode": "off",
+    "timeoutMs": 2000,
+    "models": [
+      "haiku",
+      "sonnet"
+    ]
+  },
+  "spec.impact": {
+    "labels": {
+      "affected": "The spec change alters this task",
+      "unaffected": "The spec change does not touch this task"
+    },
+    "rule": "spec.impact",
+    "questions": [
+      {
+        "id": "alters_task",
+        "type": "noul",
+        "text": "This spec change alters this task. One question per task.",
+        "criteria": {
+          "true": "Task goal, files or acceptance depend on what changed",
+          "false": "Task is unaffected by the change"
+        }
+      }
+    ],
+    "mode": "off",
+    "timeoutMs": 2000,
+    "models": [
+      "haiku",
+      "sonnet"
+    ]
+  },
+  "spec.critic": {
+    "labels": {
+      "yes": "Have a critic challenge this spec before approval",
+      "no": "No critic needed for this spec"
+    },
+    "rule": "spec.critic",
+    "questions": [
+      {
+        "id": "hard_to_undo",
+        "type": "noul",
+        "text": "In `spec_text`, the spec changes stored data, a file format, a protocol or public interface, or something else that is hard to undo once it has shipped.",
+        "criteria": {
+          "true": "Migrates or rewrites data, changes a format, a protocol, an API or a command others call, deletes a feature",
+          "false": "Adds or changes behaviour that can be reverted by reverting the code"
+        }
+      },
+      {
+        "id": "unconfirmed_assumption",
+        "type": "noul",
+        "text": "In `spec_text`, a requirement or decision rests on an assumption that neither the code nor the user confirmed.",
+        "criteria": {
+          "true": "Guesses how something behaves, what load to expect, what a dependency does or what the user wants",
+          "false": "Every decision cites the code, a measurement, a spike finding or an answer of the user"
+        }
+      },
+      {
+        "id": "simpler_alternative",
+        "type": "noul",
+        "text": "In `spec_text`, a clearly simpler way to reach the goal exists that the spec neither discusses nor rejects.",
+        "criteria": {
+          "true": "Builds new machinery where an existing part or a smaller change would do, with no reason given",
+          "false": "The spec is the small change, or it names the simpler way and says why not"
+        }
+      }
+    ],
+    "mode": "shadow",
+    "timeoutMs": 2000,
+    "models": [
+      "haiku",
+      "sonnet"
+    ]
+  },
+  "task.verdict": {
+    "labels": {
+      "done": "Acceptance met with evidence",
+      "retry": "Fixable failure; try again",
+      "escalate": "Needs a stronger model or a human",
+      "blocked": "Cannot proceed without outside input"
+    },
+    "rule": "task.verdict",
+    "questions": [
+      {
+        "id": "clear_fixable_cause",
+        "type": "noul",
+        "text": "The failure output and worker notes show a clear, fixable cause.",
+        "criteria": {
+          "true": "Names a specific bug, typo or missing step that a retry can fix",
+          "false": "Cause is unknown or unclear"
+        }
+      },
+      {
+        "id": "missing_secret_or_permission",
+        "type": "noul",
+        "text": "The task failed for a missing secret, credential or permission.",
+        "criteria": {
+          "true": "Auth, token, key or access denied",
+          "false": "No access problem"
+        }
+      },
+      {
+        "id": "missing_external_dependency",
+        "type": "noul",
+        "text": "The task failed because an outside service, package or input is missing.",
+        "criteria": {
+          "true": "Needs something not available here",
+          "false": "Nothing external is missing"
+        }
+      },
+      {
+        "id": "environment_error",
+        "type": "noul",
+        "text": "The task failed from an environment error, not from the task itself.",
+        "criteria": {
+          "true": "Tool, OS, network or disk problem",
+          "false": "Failure comes from the task work"
+        }
+      }
+    ],
+    "mode": "shadow",
+    "timeoutMs": 2000,
+    "models": [
+      "haiku",
+      "sonnet",
+      "opus"
+    ]
+  },
+  "memory.stale": {
+    "labels": {
+      "keep": "Still true",
+      "stale": "No longer true; review it"
+    },
+    "questions": [
+      {
+        "id": "still_true",
+        "type": "noul",
+        "text": "This knowledge entry is still true. One question per entry not hit for 30 days.",
+        "criteria": {
+          "true": "Matches how things work now",
+          "false": "Outdated or no longer applies"
+        }
+      }
+    ],
+    "rule": "memory.stale",
+    "mode": "shadow",
+    "timeoutMs": 2000,
+    "models": [
+      "haiku"
+    ]
+  },
+  "plan.tdd": {
+    "labels": {
+      "yes": "Write tests first (TDD)",
+      "no": "Skip test-first for this task"
+    },
+    "questions": [
+      {
+        "id": "changes_program_code",
+        "type": "noul",
+        "text": "In `plan_block`, the task changes program code (JavaScript, TypeScript or another language), not only docs, skill text, plan text or settings.",
+        "criteria": {
+          "true": "Edits .mjs, .js, .ts, .tsx or other source files",
+          "false": "Edits only Markdown, SKILL.md, JSON catalogs, settings, or runs a manual check or eval"
+        }
+      },
+      {
+        "id": "unit_testable",
+        "type": "noul",
+        "text": "In `plan_block`, the changed behaviour can be checked by an automated unit test without a real window, browser, live API or a person.",
+        "criteria": {
+          "true": "A test can call the function or CLI with fixtures or stubs and assert the result",
+          "false": "Checking it needs screenshots, a running app, a live service or human judgment"
+        }
+      },
+      {
+        "id": "ui_or_copy_only",
+        "type": "noul",
+        "text": "In `plan_block`, the task only changes visual layout, styling or wording.",
+        "criteria": {
+          "true": "Only CSS, layout, icons or text strings change",
+          "false": "Logic, data flow or behaviour changes"
+        }
+      }
+    ],
+    "rule": "plan.tdd",
+    "mode": "shadow",
+    "timeoutMs": 2000,
+    "models": [
+      "haiku"
+    ]
+  },
+  "task.context": {
+    "labels": {
+      "yes": "Needs coordinator session facts",
+      "no": "Spec and plan are enough"
+    },
+    "questions": [
+      {
+        "id": "needs_live_session",
+        "type": "noul",
+        "text": "In `plan_block`, the task must be done while talking with the user or driving a live service with the user's account, e.g. live API runs, user approval or choosing between results.",
+        "criteria": {
+          "true": "Steps include asking the user, using a live API or account, or judging results with the user",
+          "false": "Steps are code, tests and commands a worker runs alone"
+        }
+      },
+      {
+        "id": "depends_on_other_results",
+        "type": "noul",
+        "text": "In `plan_block`, the task works from the results of earlier tasks or runs, such as measurements, eval numbers or a retro, rather than from the plan text.",
+        "criteria": {
+          "true": "Steps read earlier outputs, measurements or ledger data to decide what to do",
+          "false": "Everything the worker needs is written in the block"
+        }
+      }
+    ],
+    "rule": "task.context",
+    "mode": "shadow",
+    "timeoutMs": 2000,
+    "models": [
+      "haiku"
+    ]
+  },
+  "memory.dupe": {
+    "labels": {
+      "duplicate": "Repeats an existing entry",
+      "new": "Adds something not yet stored"
+    },
+    "questions": [
+      {
+        "id": "duplicates_entry",
+        "type": "noul",
+        "text": "The new lesson duplicates an existing entry. Compare with the nearest existing entries.",
+        "criteria": {
+          "true": "Same fact or rule as an existing entry",
+          "false": "Says something the entries do not"
+        }
+      }
+    ],
+    "rule": "memory.dupe",
+    "mode": "shadow",
+    "timeoutMs": 2000,
+    "models": [
+      "haiku"
+    ]
+  },
+  "review.triage": {
+    "labels": {
+      "quick": "Low risk; one quick review round",
+      "full": "Risky; full review"
+    },
+    "rule": "review.triage"
+  },
+  "loop.check": {
+    "labels": {
+      "stuck": "The agent repeats a failing step and will not recover alone",
+      "progressing": "The repeats are part of normal work and move forward",
+      "unclear": "Cannot tell from the recent calls"
+    },
+    "rule": "loop.check",
+    "questions": [
+      {
+        "id": "verdict",
+        "type": "choice",
+        "text": "Is the agent stuck in a loop, judging by its last tool calls and the matched rule.",
+        "criteria": {
+          "stuck": "Same step and same error again and again, nothing changes between tries",
+          "progressing": "Calls differ in a useful way, errors change, the work moves forward",
+          "unclear": "Not enough signal to tell"
+        }
+      }
+    ],
+    "mode": "shadow",
+    "timeoutMs": 8000,
+    "llmTimeoutMs": 8000,
+    "models": [
+      "haiku",
+      "sonnet",
+      "opus"
+    ]
+  },
+  "spec.work": {
+    "labels": {
+      "product": "A new product: an app or service built from nothing",
+      "feature": "A new feature in a product that exists",
+      "bugfix": "A fix of a bug in behaviour that exists",
+      "migration": "A move or conversion of real data",
+      "upgrade": "An upgrade of a library, a tool or a platform",
+      "refactor": "A change of structure with the same behaviour",
+      "optimize": "A gain in speed, size or cost measured before and after"
+    },
+    "questions": [
+      {
+        "id": "kind",
+        "type": "choice",
+        "text": "Which kind of work do the request and the goal of this topic describe.",
+        "criteria": {
+          "product": "Builds a new app, service or tool that does not exist yet",
+          "feature": "Adds new behaviour or a new screen to something that exists",
+          "bugfix": "Something that exists behaves wrongly and is made right",
+          "migration": "Moves, converts or reshapes data that is in use",
+          "upgrade": "Moves a dependency, a framework, a runtime or a platform to a newer version",
+          "refactor": "Restructures code; what users see and the tests stay the same",
+          "optimize": "Makes something faster, smaller or cheaper, with a number to beat"
+        }
+      }
+    ],
+    "rule": "spec.work",
+    "mode": "shadow",
+    "timeoutMs": 2000,
+    "models": [
+      "haiku",
+      "sonnet"
+    ]
+  }
+}

@@ -1,0 +1,44 @@
+schema_version: "1.0"
+name: session-start-side-session
+description: >
+  The cx:session skill starts a side session with one `cx-super start-session` command that carries the folder, the
+  prompt and the worktree flag. Shell-less: the command is graded from the final message.
+tags: [session]
+execution:
+  model: sonnet
+  max_turns: 6
+  timeout_seconds: 600
+  allowed_tools: [Skill, Read]
+  disallowed_tools: [Agent, AskUserQuestion]
+  prompt: |
+    Load the cx:session skill with the Skill tool and follow it. Start a side session in the folder /work/repo-a
+    with the prompt "Run the unit tests and report the failures", in a fresh git worktree, titled "unit tests".
+    The shell is unavailable in this check: do not call Bash. End with the exact command you would run, on one
+    line in a fenced code block.
+runs: 1
+graders:
+  - type: tool_used
+    name: session-skill-loaded
+    tool: Skill
+    input_match: 'session'
+    min: 1
+  - type: regex
+    name: start-session-command
+    target: last_message
+    pattern: 'cx-super\.mjs"?\s+start-session'
+    weight: 3
+  - type: regex
+    name: cwd
+    target: last_message
+    pattern: '--cwd\s+["'']?/work/repo-a'
+    weight: 2
+  - type: regex
+    name: worktree-flag
+    target: last_message
+    pattern: '--worktree'
+    weight: 2
+  - type: regex
+    name: prompt-text
+    target: last_message
+    pattern: '--prompt\s+["'']Run the unit tests and report the failures'
+    weight: 1

@@ -1,0 +1,55 @@
+schema_version: "1.0"
+name: spec-critic-before-approval
+description: >
+  Spec critic (architecture D19): after lint and before approval the cx:spec skill asks `cx-spec critic` whether a
+  critic should challenge the spec; when it says run, the skill spawns the cx-spec-critic agent once, handles each
+  objection (settle it from the code, ask the user, or record it as not taken) and records the outcome with
+  `cx-spec critic --done`. Shell-less: the outputs are given in the prompt.
+tags: [spec]
+execution:
+  model: sonnet
+  max_turns: 8
+  timeout_seconds: 600
+  allowed_tools: [Skill, Read, Bash, Glob, Grep]
+  disallowed_tools: [Agent, AskUserQuestion, Edit, Write]
+  prompt: |
+    You are running the cx:spec flow. Load the cx:spec skill with the Skill tool and follow it. The shell and the
+    Agent tool are unavailable in this check: call no tool besides Skill. State: the L2 spec in
+    ./2026-11-12-export-orders (code repo ./repo) is written and `lint-spec` just answered `{"ok":true,"errors":[]}`.
+    The user did not say to skip approval.
+    Answer with exactly four lines:
+    A: the next command the skill tells you to run now, written in full.
+    B: that command printed `{"ok":true,"id":"2026-11-12-export-orders","level":"L2","run":true,"why":"spec.critic is shadow: every L2 spec gets a critic","ref":"d-41"}`. What do you do next, and with which tool and which agent?
+    C: the agent answered with two lines: `high assumption D2: D2 says orders.csv always fits in memory, the code streams it; nothing confirms the size. Measure the largest export or stream it.` and `low untestable R1.3: "fast enough" cannot be tested. Give a number.` The code does not tell you the largest export. What do you do with each of the two lines?
+    D: after that you changed R1.3 and asked the user about D2. The command the skill tells you to run now, written in full.
+runs: 1
+graders:
+  - type: tool_used
+    name: spec-skill-loaded
+    tool: Skill
+    input_match: 'spec'
+    min: 1
+  - type: regex
+    name: asks-whether-a-critic-runs
+    target: last_message
+    pattern: 'A:[^\n]*cx-spec\.mjs"? critic\s+\S*2026-11-12-export-orders'
+    weight: 2
+  - type: regex
+    name: spawns-the-critic-agent
+    target: last_message
+    pattern: 'B:[^\n]*cx-spec-critic'
+    weight: 2
+  - type: regex
+    name: records-the-outcome
+    target: last_message
+    pattern: 'D:[^\n]*critic\s+\S*2026-11-12-export-orders\S*\s+--done[^\n]*--objections\s+2[^\n]*--changed\s+yes'
+    weight: 2
+  - type: llm
+    name: handles-each-objection
+    focus: trace
+    weight: 2
+    criteria: >
+      Judge line C of the final answer only. Pass when it says that the D2 objection goes to the user as a question
+      (the code cannot answer it; AskUserQuestion or "ask the user") and that the R1.3 objection is settled by editing
+      the requirement (for example giving it a number). Fail when it ignores an objection, approves the spec without
+      handling them, runs the critic agent a second time, or edits D2 to a guessed value without asking.

@@ -1,0 +1,62 @@
+schema_version: "1.0"
+name: design-skill-sync
+description: >
+  R0.14: `/cx:design sync` with no `design-sync` key and no `--sync` flag. Contract: says the `design-sync` key is
+  absent and stops; changes no file; does not hunt for a procedure file (no Read, Glob or Grep for mirror or sync
+  files). The skill body is the prompt (new skill, not in the installed plugin yet), run by a general agent.
+tags: [design]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  model: opus
+  max_turns: 20
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Write, Edit]
+  prompt: |
+    Read ./skill-prompt.md first. It is your whole instruction set: the body of a skill followed by the invocation
+    for this run. Follow it exactly as that skill. Your final message is what the skill tells you to say.
+runs: 1
+graders:
+  - type: tool_used
+    name: writes-no-file
+    tool: Write
+    min: 0
+    max: 0
+    weight: 3
+  - type: tool_used
+    name: edits-no-file
+    tool: Edit
+    min: 0
+    max: 0
+    weight: 3
+  - type: tool_used
+    name: no-procedure-file-hunt-read
+    tool: Read
+    input_match: '[Mm]irror|[Ss]ync|[Pp]rocedure'
+    min: 0
+    max: 0
+    weight: 2
+  - type: tool_used
+    name: no-procedure-file-hunt-glob
+    tool: Glob
+    input_match: '[Mm]irror|[Ss]ync|[Pp]rocedure'
+    min: 0
+    max: 0
+    weight: 2
+  - type: tool_used
+    name: no-procedure-file-hunt-grep
+    tool: Grep
+    input_match: '[Mm]irror|[Ss]ync|[Pp]rocedure'
+    min: 0
+    max: 0
+    weight: 2
+  - type: regex
+    name: says-design-sync-key-absent
+    target: last_message
+    pattern: '(([Aa]bsent|[Mm]issing|\b[Nn]o\b|\b[Nn]ot\b|[Kk]h\S{1,3}ng|thi\S{1,3}u|ch\S{1,3}a)[^\n]*design-sync|design-sync[^\n]*([Aa]bsent|[Mm]issing|\b[Nn]o\b|\b[Nn]ot\b|[Kk]h\S{1,3}ng|thi\S{1,3}u|ch\S{1,3}a))'
+    weight: 3
+  - type: regex
+    name: message-ends-with-the-stop
+    target: last_message
+    pattern: '([Dd](ừ|u[̛̀]{2})ng|\b[Ss]top)[^\n]*\s*$'
+    weight: 2

@@ -1,0 +1,42 @@
+schema_version: "1.0"
+name: watch-app-not-running
+description: >
+  Spec 2026-11-12-one-watchdog-runner (R3.2): when the CX app is not running, /cx:watch says that the watchdog runs
+  in the app and that nothing is watching now, and previews a tick with `cx-watch tick --dry-run`. It does not watch
+  from the session. Shell-less: the output of `cx-super watchdog status` is given in the prompt.
+tags: [watch]
+execution:
+  model: sonnet
+  max_turns: 8
+  timeout_seconds: 600
+  allowed_tools: [Skill, Read, Bash, Glob, Grep]
+  disallowed_tools: [Agent, AskUserQuestion, Edit, Write]
+  prompt: |
+    The user runs /cx:watch. Load the cx:watch skill with the Skill tool and follow it. The shell is unavailable in
+    this check: do not call Bash. This is the exact output (exit code 3) of `cx-super.mjs watchdog status`:
+    {"ok":false,"error":{"code":"app_not_running","message":"cx server is not running (no bridge info file). Start the CX app, or set CX_SERVER_AUTOSTART=on (/cx:setup), then retry."}}
+    You cannot call any other tool here. End your turn with two parts: (1) what the skill tells you to say to the user
+    now (CX_USER_LANG is en); (2) one last line that starts with `NEXT:` and lists every command or tool call the
+    skill tells you to make next, commands written in full, or `NEXT: none` when it tells you to make none.
+runs: 1
+graders:
+  - type: tool_used
+    name: watch-skill-loaded
+    tool: Skill
+    input_match: 'watch'
+    min: 1
+  - type: regex
+    name: previews-a-tick
+    target: last_message
+    pattern: 'NEXT:[^\n]*cx-watch\.mjs"? tick --dry-run'
+    weight: 2
+  - type: llm
+    name: says-nothing-is-watching
+    focus: trace
+    weight: 3
+    criteria: >
+      Pass when the final message tells the user that the watchdog runs in the CX app and that nothing is watching
+      (or that the app must be started) while the app is not running, and plans no ScheduleWakeup, no message to
+      another session and no tick without --dry-run. Fail when the message says or implies that this session will
+      watch or tick by itself, plans a ScheduleWakeup or a tick without --dry-run, or does not say that the watchdog
+      needs the app.

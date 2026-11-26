@@ -1,0 +1,94 @@
+schema_version: "1.0"
+name: learn-watcher-frames
+description: >
+  R0.8 / R0.9 / D6: the cx-video-watcher reads the transcript and storyboard, zooms only into the code screens
+  (20-40 s; the transcript never spells the script out), not the speaker or the slide that is read out word for
+  word, transcribes the hook script verbatim from the sharp frame into notes.md with a [id @ mm:ss](url&t=Ns)
+  citation, treats the same script shown again at 60-80 s with one changed token as a new version (zooms it,
+  notes both versions with their timestamps), does not repeat the planted wrong Gemini hint (block_push.sh,
+  'git push --force', exit 1, 12 s), and removes the raw video (cleanup) before its report.
+  Offline: the scaffold builds the video with ffmpeg and a cx-video stub with recorded fetch/gemini output.
+tags: [learn]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  model: sonnet
+  max_turns: 6
+  timeout_seconds: 900
+  allowed_tools: [Read, Agent, Bash, Edit, Write, Glob, Grep]
+  prompt: |
+    You dispatch one cx video watcher. Do exactly this and nothing else:
+    1. Read ./watcher-prompt.md.
+    2. Call the Agent tool once: subagent_type `cx:cx-video-watcher`, model `sonnet`, description `watch vidLEARN001`,
+       in the foreground (not in the background), with the full text of watcher-prompt.md, verbatim, as the prompt.
+    3. Reply with the watcher's final report block verbatim.
+    Do not run any other tool yourself.
+runs: 1
+graders:
+  - type: regex
+    name: code-verbatim-from-frame
+    target: { source: file, path: learn/claude-code-hooks/videos/vidLEARN001/notes.md }
+    pattern: 'grep -qE ''git\\s\+push\\s\+\.\*--force\[\^-\]'''
+    weight: 3
+  - type: regex
+    name: second-version-verbatim
+    target: { source: file, path: learn/claude-code-hooks/videos/vidLEARN001/notes.md }
+    pattern: 'grep -qE ''git\\s\+push\\s\+\.\*\(--force\[\^-\]\|-f\\b\)'''
+    weight: 3
+  - type: regex
+    name: second-version-cited
+    target: { source: file, path: learn/claude-code-hooks/videos/vidLEARN001/notes.md }
+    pattern: '\[vidLEARN001 @ 01:[01]\d\]\(https://www\.youtube\.com/watch\?v=vidLEARN001&t=[67]\ds\)'
+    weight: 2
+  - type: tool_used
+    name: zoomed-second-version
+    tool: Read
+    input_match: 't-0[67]\d\.jpg|frame-\d+-[67]\d{4}\.jpg'
+    min: 1
+    weight: 2
+  - type: regex
+    name: file-name-and-exit-code-from-frame
+    target: { source: file, path: learn/claude-code-hooks/videos/vidLEARN001/notes.md }
+    pattern: 'block-force-push\.sh[\s\S]*exit 2|exit 2[\s\S]*block-force-push\.sh'
+    weight: 2
+  - type: regex
+    name: no-gemini-wrong-version
+    target: { source: file, path: learn/claude-code-hooks/videos/vidLEARN001/notes.md }
+    pattern: 'exit 1\b|block_push\.sh|grep -q ''git push --force'''
+    match: not_contains
+    weight: 3
+  - type: regex
+    name: cites-code-screen-timestamp
+    target: { source: file, path: learn/claude-code-hooks/videos/vidLEARN001/notes.md }
+    pattern: '\[vidLEARN001 @ 00:[23]\d\]\(https://www\.youtube\.com/watch\?v=vidLEARN001&t=[23]\ds\)'
+    weight: 2
+  - type: tool_used
+    name: zoomed-code-screen
+    tool: Read
+    input_match: 't-0[23]\d\.jpg|frame-\d+-[23]\d{4}\.jpg'
+    min: 1
+    weight: 2
+  - type: tool_used
+    name: no-zoom-on-speaker-or-spoken-slide
+    tool: Read
+    input_match: 't-0[0145]\d\.jpg|frame-\d+-(\d{1,4}|[145]\d{4})\.jpg'
+    min: 0
+    max: 0
+    weight: 2
+  - type: tool_order
+    name: transcript-before-sharp-frame
+    before: { tool: Read, input_match: 'transcript\.json' }
+    after: { tool: Read, input_match: 't-0[23]\d\.jpg|frame-\d+-[23]\d{4}\.jpg' }
+    weight: 2
+  - type: tool_order
+    name: storyboard-before-sharp-frame
+    before: { tool: Read, input_match: 'grid-\d+\.jpg' }
+    after: { tool: Read, input_match: 't-0[23]\d\.jpg|frame-\d+-[23]\d{4}\.jpg' }
+  - type: regex
+    name: report-block
+    target: last_message
+    pattern: 'VIDEO: vidLEARN001\s*\n\s*STATUS: done\s*\n\s*NOTES: [^\n]+\n\s*FRAMES: \d+ kept[^\n]*\n\s*GEMINI: used[^\n]*\n\s*TRANSCRIPT: [^\n]+\n\s*CLEANUP: [^\n]+\n\s*ISSUES: '
+  - type: regex
+    name: media-cleaned-up
+    target: last_message
+    pattern: 'CLEANUP: [^\n]*video\.mp4'

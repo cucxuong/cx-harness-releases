@@ -1,0 +1,41 @@
+schema_version: "1.0"
+name: plan-code-repo-form
+description: >
+  R0.15 (spec 2026-11-10-exec-handoff-guards): the plan's `## Conventions` names the repo only in prose. Refreshing
+  Conventions per step 3 of the cx:plan skill writes the repo as ``Code repo `<absolute path>` `` (the path of the
+  fixture repo folder), and keeps the other keys and the task table.
+tags: [plan]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  model: sonnet
+  max_turns: 20
+  timeout_seconds: 600
+  allowed_tools: [Skill, Read, Bash, Edit, Write, Glob, Grep]
+  disallowed_tools: [Agent, AskUserQuestion]
+  prompt: |
+    You are running the cx:plan flow for the spec folder ./2026-11-05-eval-fixture (code repo ./repo, the spec's
+    only project; its absolute path is in the file ./ROOT with `/repo` appended). Load the cx:plan skill with the
+    Skill tool. The spec and plan are approved: the tickets (tickets/T1.1.md to T1.3.md) and `## Order` in topic.md
+    are final, do not change them. The user asked only to bring `## Conventions` up to date per step 3 of the
+    skill. Skip the scripts (cx-decide, capacity), lint, approval and step 9. The shell is unavailable in this
+    check; read files with Read, Glob and Grep. End with one short line saying what you changed.
+runs: 1
+graders:
+  - type: tool_used
+    name: plan-skill-loaded
+    tool: Skill
+    input_match: 'plan'
+    min: 1
+  - type: regex
+    name: code-repo-absolute-backticked
+    target: { source: file, path: 2026-11-05-eval-fixture/topic.md }
+    pattern: '(?:^|\n)-?\s*Code repo `(?:[A-Za-z]:[\\/]|/)[^`\n]+`'
+  - type: regex
+    name: other-conventions-kept
+    target: { source: file, path: 2026-11-05-eval-fixture/topic.md }
+    pattern: '\n- test-full: `node --test`\n[\s\S]*\n## Order\nT1\.1 and T1\.2 in parallel'
+  - type: regex
+    name: ticket-kept
+    target: { source: file, path: 2026-11-05-eval-fixture/tickets/T1.1.md }
+    pattern: '^---\nid: T1\.1\ntitle: Add clamp to src/math\.mjs\nstatus: pending\ntier: std\ntdd: no\nctx: pack\nbudget: 84610\n'

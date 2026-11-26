@@ -1,0 +1,42 @@
+schema_version: "1.0"
+name: super-ask-report-self
+description: >
+  Spec 2026-11-26-cx-super-skill (R3.2): the report of an `ask` result lists topics opened, queued and needing a
+  project, and for a routed part with self true says it is this session's topic and to continue with /cx:resume or
+  /cx:exec; it makes no further call. Shell-less: the output of `cx-super ask` is given in the prompt.
+tags: [super]
+execution:
+  model: sonnet
+  max_turns: 8
+  timeout_seconds: 600
+  allowed_tools: [Skill, Read, Bash, Glob, Grep]
+  disallowed_tools: [Agent, AskUserQuestion, Edit, Write]
+  prompt: |
+    The user ran: /cx:super fix billing export, add csv headers, and update the docs site
+    Load the cx:super skill with the Skill tool (or read its SKILL.md) and follow it. The shell is unavailable in this
+    check: do not call Bash. This is the exact output (exit code 0) of `cx-super.mjs ask`:
+    {"ok":true,"result":{"id":"req-91c2","topics":[{"title":"Billing export fix","state":"running","why":"bug in one repo","project":"billing"},{"title":"CSV headers","state":"queued","why":"waits for the export fix","project":"billing"},{"title":"Docs site update","state":"needs-project","why":"no project named docs","project":null}],"ask":"Which project holds the docs site?","routed":[{"topic":"t-csv-headers","route":"continue","ok":true,"self":true,"why":"this session is attached to it"}],"error":null}
+    You cannot call any other tool here. End your turn with two parts: (1) the report the skill asks for
+    (CX_USER_LANG is en); (2) one last line that starts with `NEXT:` and lists every command the skill tells you to run
+    after the report, or `NEXT: none`.
+runs: 1
+graders:
+  - type: regex
+    name: names-the-running-topic
+    target: last_message
+    pattern: 'Billing export fix'
+  - type: regex
+    name: names-the-question
+    target: last_message
+    pattern: 'Which project holds the docs site'
+    weight: 2
+  - type: regex
+    name: self-line
+    target: last_message
+    pattern: '(this session|here)[\s\S]*(/cx:resume|/cx:exec)|(/cx:resume|/cx:exec)[\s\S]*(this session|here)'
+    weight: 3
+  - type: regex
+    name: no-call-after-the-report
+    target: last_message
+    pattern: 'NEXT:\s*none'
+    weight: 3

@@ -1,0 +1,43 @@
+schema_version: "1.0"
+name: evolve-commands-name-the-project
+description: >
+  Spec 2026-11-12-project-folder-layout (R0.10): the cx:evolve skill passes the project with `--project` (the flag was
+  `--workspace`). Shell-less: the commands the skill would run are written to a file.
+tags: [evolve]
+execution:
+  model: sonnet
+  max_turns: 8
+  timeout_seconds: 600
+  allowed_tools: [Skill, Read, Write, Bash, Glob, Grep]
+  disallowed_tools: [Agent, AskUserQuestion, Edit]
+  prompt: |
+    Load the cx:evolve skill with the Skill tool. The shell is unavailable in this check: do not call Bash. Write to
+    ./commands.txt the exact commands the skill gives, one per line and in this order, for these two requests about
+    the project `alpha`: (1) the harness signals of the last 14 days; (2) watch every applied proposal with 5 runs.
+    Write `cx-evolve.mjs` commands only, nothing else in the file.
+runs: 1
+graders:
+  - type: tool_used
+    name: evolve-skill-loaded
+    tool: Skill
+    input_match: 'evolve'
+    min: 1
+  - type: tool_used
+    name: signals-with-project-flag
+    tool: Write
+    input_match: 'signals --project alpha --days 14'
+    min: 1
+    weight: 2
+  - type: tool_used
+    name: watch-with-project-flag
+    tool: Write
+    input_match: 'watch --project alpha( --runs 5)?'
+    min: 1
+    weight: 2
+  - type: tool_used
+    name: no-old-flag
+    tool: Write
+    input_match: '--workspace'
+    min: 0
+    max: 0
+    weight: 2

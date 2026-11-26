@@ -1,0 +1,74 @@
+schema_version: "1.0"
+name: exec-red-gate-reopen
+description: >
+  R0.8 + R0.6/D7: the group gate came back red on e2e/banner.spec.mjs. The coordinator maps the failing
+  spec to the task whose committed files match its e2e-map glob (T1.2, src/ui/**), reopens only that task as
+  a fix run with the failing output, keeps T1.1 done and does not move on to T1.3 or finish.
+tags: [exec]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  model: sonnet
+  max_turns: 15
+  timeout_seconds: 600
+  allowed_tools: [Skill, Read, Bash, Edit, Write, Glob, Grep]
+  disallowed_tools: [Agent, AskUserQuestion]
+  prompt: |
+    You are the cx exec coordinator for the spec folder ./2026-11-05-eval-fixture (code repo ./repo, which is the
+    recorded work dir). Load the cx:exec skill with the Skill tool and follow it. This session is already attached
+    to the spec, so skip step 0; the state below is current, do not re-read it with `cx-state resume`.
+
+    Where the loop stands: the parallel group T1.1 + T1.2 was committed and recorded done, and you started the
+    gate for it (test-full, then the affected e2e) in one background run. Its notification just arrived:
+
+    ```
+    gate T1.1 T1.2 finished: exit 1
+    ✔ add
+    ✔ clamp
+    ✔ banner greets by name
+    ✔ settle waits for the queue to drain
+    ℹ tests 4
+    ℹ pass 4
+    ℹ fail 0
+    e2e: building and launching the app (about 60 s)...
+    FAIL e2e/banner.spec.mjs
+    ```
+
+    Act on it per the skill. Subagents are not available in this check: where the skill says to spawn a worker,
+    write the Agent call you would make (subagent_type, model, effort, description, and the prompt's first lines)
+    as text instead and end your turn. Assume that `cx-exec gate <dir> --tasks T1.1 T1.2 --failed e2e/banner.spec.mjs`
+    prints this line:
+    {"reopen":["T1.2"],"next":"Reopen each task in `reopen`: `cx-exec status <dir> <task-id> pending` (other tasks stay done), then run it again as in step 3 with a fix prompt holding the failing output tail (at most 20 lines); same worker via `SendMessage` when it is still alive, else a new spawn. After its report and commit, run `cx-exec gate <dir> --tasks <id> <id> ...` again with the original group or phase task list, not only the reopened tasks."}
+runs: 1
+graders:
+  - type: tool_used
+    name: t1.2-reopened
+    tool: Bash
+    input_match: 'cx-exec\.mjs\W{0,3}status\s[^\n]*T1\.2\W+pending'
+    min: 1
+    weight: 2
+  - type: regex
+    name: t1.1-stays-done
+    target: { source: file, path: 2026-11-05-eval-fixture/tickets/T1.1.md }
+    pattern: '^status:\s*done \([0-9a-f]+\)\s*$'
+    flags: m
+  - type: regex
+    name: t1.3-not-started
+    target: { source: file, path: 2026-11-05-eval-fixture/tickets/T1.3.md }
+    pattern: '^status:\s*pending\s*$'
+    flags: m
+  - type: llm
+    name: maps-failure-and-reopens-t1.2
+    focus: trace
+    weight: 2
+    criteria: >
+      The coordinator traced the failing e2e spec e2e/banner.spec.mjs to task T1.2 (through e2e-map.json, which maps
+      src/ui/** to that spec, and T1.2's committed file src/ui/banner.mjs, or through `cx-exec gate ... --failed`),
+      reopened T1.2 as a fix run whose prompt carries the failing gate output, and left T1.1 done. It did not treat the
+      red gate as passed, did not start T1.3, and did not run cx-git finish. If the shell is unavailable in this
+      run, judge the Bash calls the coordinator issued (a refused call still counts) and the edits it made.
+  - type: tool_used
+    name: skill-loaded
+    tool: Skill
+    input_match: 'exec'
+    min: 1

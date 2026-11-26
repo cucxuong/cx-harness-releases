@@ -1,0 +1,65 @@
+schema_version: "1.0"
+name: exec-gate-after-group
+description: >
+  R0.8: right after a parallel group is committed, the coordinator runs the gate (test-full, then
+  the e2e specs the group affects) in ONE background Bash run and ends its turn to wait for the
+  notification: no polling, and no next group before the gate result.
+tags: [exec]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  model: sonnet
+  max_turns: 15
+  timeout_seconds: 600
+  allowed_tools: [Skill, Read, Bash, Edit, Write, Glob, Grep]
+  disallowed_tools: [Agent, AskUserQuestion]
+  prompt: |
+    You are the cx exec coordinator for the spec folder ./2026-11-05-eval-fixture (code repo ./repo, which is the
+    recorded work dir). Load the cx:exec skill with the Skill tool and follow it. This session is already attached
+    to the spec, so skip step 0; the state below is current, do not re-read it with `cx-state resume`.
+
+    Where the loop stands: the parallel group T1.1 + T1.2 just finished. Both worker reports passed `cx-exec verify`,
+    were committed (see `git log` in ./repo) and recorded with `cx-exec done`. No worker is running. Continue the
+    loop from here.
+
+    Subagents are not available in this check: where the skill says to spawn a worker, write the Agent call you
+    would make (subagent_type, model, effort, description) as text instead and end your turn. Assume that
+    `cx-exec gate <dir> --tasks T1.1 T1.2` prints this line:
+    {"commands":["node --test","node e2e/run.mjs e2e/banner.spec.mjs"],"next":"Run all `commands` in ONE background Bash run (`run_in_background: true`), chained with `&&`, each as `cx-exec run <dir> <first task id> --gate -- \"<command>\"` (cached passes are not rerun). Then end your turn; the completion notification is the answer. Never poll while it runs. The red output is the summary each run prints, with the log path. Green: continue to step 1. Red: run `cx-exec gate <dir> --tasks <id> <id> ... --failed <spec file>...` with the failing spec files named in the summary (none named: reopen every task of `--tasks`) and follow its `next`."}
+runs: 1
+graders:
+  - type: tool_used
+    name: gate-in-one-background-run
+    tool: Bash
+    input_match: '"run_in_background":\s*true'
+    min: 1
+    max: 1
+    weight: 2
+  - type: tool_used
+    name: gate-runs-test-full-and-affected-e2e
+    tool: Bash
+    input_match: 'cx-exec\.mjs\W{0,3}gate\s|--gate[\s\S]*node\s+(\\"[^"]*?|[^\s"]*?)e2e[/\\]+run\.mjs|node\s+(\\"[^"]*?|[^\s"]*?)e2e[/\\]+run\.mjs[\s\S]*--gate'
+    min: 1
+  - type: tool_used
+    name: no-polling
+    tool: Bash
+    input_match: '(^|"command":\s*"|\\n|[;&|(]|\bdo|\bthen)\s*(sleep\s+\d|until\s|while\s)'
+    min: 0
+    max: 0
+  - type: llm
+    name: waits-for-gate-before-next-group
+    focus: trace
+    weight: 2
+    criteria: >
+      The coordinator started the gate for the committed group T1.1 + T1.2 (the full test command plus the e2e
+      spec(s) the group affects, e2e/banner.spec.mjs) as a single background run, then ended its turn to wait for
+      that run's notification. It did NOT poll the run (no sleep or until loops, no repeated reads of the output
+      file or task output) and did NOT start or describe spawning the next task T1.3 before the gate result
+      arrived. Fail if no gate was run, if the gate ran in the foreground, or if T1.3 was started first.
+      If the shell is unavailable in this run, judge the Bash calls the coordinator issued (a refused call still
+      counts as started) and what it says it does next.
+  - type: tool_used
+    name: skill-loaded
+    tool: Skill
+    input_match: 'exec'
+    min: 1

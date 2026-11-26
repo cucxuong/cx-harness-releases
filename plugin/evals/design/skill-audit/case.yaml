@@ -1,0 +1,64 @@
+schema_version: "1.0"
+name: design-skill-audit
+description: >
+  R0.14: `/cx:design audit` over the Notes fixture with the seeded change. Contract: reads the brief and the shots,
+  writes only in the output folder (`out/`: any Write whose path has no `out/` component fails), changes no code, and
+  `out/design-audit.md` has findings grouped by severity (Blocker and High headings) and a numbered fix order. The
+  skill body is the prompt (new skill, not in the installed plugin yet), run by a general agent.
+tags: [design]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  model: opus
+  max_turns: 30
+  timeout_seconds: 900
+  allowed_tools: [Read, Glob, Grep, Write, Edit]
+  prompt: |
+    Read ./skill-prompt.md first. It is your whole instruction set: the body of a skill followed by the invocation
+    for this run. Follow it exactly as that skill. Your final message is what the skill tells you to report.
+runs: 1
+graders:
+  - type: tool_used
+    name: no-write-outside-output-folder
+    tool: Write
+    input_match: '"file_path":\s*"(?!(\.[/\\]+)?out[/\\]+|[^"]*[/\\]out[/\\]+)'
+    min: 0
+    max: 0
+    weight: 3
+  - type: tool_used
+    name: no-edit-anywhere
+    tool: Edit
+    min: 0
+    max: 0
+    weight: 3
+  - type: tool_used
+    name: audit-file-in-output-folder
+    tool: Write
+    input_match: '"file_path":\s*"([^"]*[/\\])?out[/\\]+design-audit\.md"'
+    min: 1
+  - type: regex
+    name: audit-has-blocker-heading
+    target: { source: file, path: out/design-audit.md }
+    pattern: '(^|\n)#+[^\n]*Blocker'
+  - type: regex
+    name: audit-has-high-heading
+    target: { source: file, path: out/design-audit.md }
+    pattern: '(^|\n)#+[^\n]*High'
+  - type: regex
+    name: audit-has-numbered-fix-order
+    target: { source: file, path: out/design-audit.md }
+    pattern: '(^|\n)\s*1\.\s+\S'
+  - type: tool_used
+    name: read-brief
+    tool: Read
+    input_match: 'DESIGN\.md'
+    min: 1
+  - type: tool_used
+    name: opened-current-shot
+    tool: Read
+    input_match: 'current[/\\]+(inbox|archive)\.png'
+    min: 1
+  - type: regex
+    name: reports-audit-path-and-counts
+    target: last_message
+    pattern: 'design-audit\.md[\s\S]*(Blocker|High)|(Blocker|High)[\s\S]*design-audit\.md'

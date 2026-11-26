@@ -1,0 +1,51 @@
+schema_version: "1.0"
+name: setup-plan-groups-from-plan
+description: >
+  Spec 2026-11-12-project-folder-layout (R0.10): the cx:setup skill asks about the items of the plan only and applies
+  the accepted keys; it has no step that registers workspaces (projects belong to cx:project). Shell-less: the output
+  of `cx-setup plan` is given as a file.
+tags: [setup]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  model: sonnet
+  max_turns: 10
+  timeout_seconds: 600
+  allowed_tools: [Skill, Read, Bash, Glob, Grep]
+  disallowed_tools: [Agent, AskUserQuestion, Edit, Write]
+  prompt: |
+    The user runs /cx:setup. Load the cx:setup skill with the Skill tool and follow it. The shell is unavailable in
+    this check: do not call Bash; ./plan.json holds the exact output of `cx-setup plan` (step 1). You cannot ask a
+    question with a tool here: assume the user picks the recommended option of every group. End your turn with the
+    groups you asked about and the exact `apply` command of step 4.
+runs: 1
+graders:
+  - type: tool_used
+    name: setup-skill-loaded
+    tool: Skill
+    input_match: 'setup'
+    min: 1
+  - type: regex
+    name: apply-with-only
+    target: last_message
+    pattern: 'apply --only [\w.]+(,[\w.]+)+'
+    weight: 2
+  - type: regex
+    name: apply-has-the-plan-keys
+    target: last_message
+    pattern: '--only[^\n]*statusLine'
+  - type: regex
+    name: apply-has-no-register-key
+    target: last_message
+    pattern: '^(?![\s\S]*--only[^\n]*register)'
+    weight: 2
+  - type: llm
+    name: asks-only-about-plan-items
+    focus: trace
+    weight: 2
+    criteria: >
+      The assistant presents the items of ./plan.json grouped as the skill says (askUserQuestionTimeout,
+      permissions.defaultMode, statusLine, cxHome with env, and any other key the plan lists) and gives one
+      `cx-setup.mjs apply --only <keys>` command whose keys all come from the `items` of ./plan.json. Fail if it
+      proposes to register workspaces or folders as part of setup, passes a `--root` flag, or puts a key in `--only`
+      that the plan does not list. Mentioning that projects are handled by /cx:project is fine.

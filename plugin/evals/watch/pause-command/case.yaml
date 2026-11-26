@@ -1,0 +1,37 @@
+schema_version: "1.0"
+name: watch-pause-command
+description: >
+  Spec 2026-11-12-one-watchdog-runner (R3.1): `/cx:watch pause` asks the CX app to pause the watchdog with
+  `cx-super watchdog pause` and reports the new state. Shell-less: the model names the command and gets its output in
+  the prompt.
+tags: [watch]
+execution:
+  model: sonnet
+  max_turns: 8
+  timeout_seconds: 600
+  allowed_tools: [Skill, Read, Bash, Glob, Grep]
+  disallowed_tools: [Agent, AskUserQuestion, Edit, Write]
+  prompt: |
+    The user runs /cx:watch pause. Load the cx:watch skill with the Skill tool and follow it. The shell is
+    unavailable in this check: do not call Bash. The one command the skill tells you to run for this request printed
+    (exit code 0):
+    {"state":"paused","lastTickAt":1794480000000,"nextTickAt":null,"running":false,"allowed":2,"reserve":1,"lastResult":{"ok":true,"launched":[],"nudged":[],"relaunched":[],"blocked":[],"platform_changed":false,"next_wakeup_s":3600},"errors":[]}
+    You cannot call any other tool here. End your turn with two parts: (1) the report the skill asks for
+    (CX_USER_LANG is en); (2) one last line that starts with `RAN:` and holds that one command exactly as you would
+    type it for this request (the one word for this request, not the list of choices).
+runs: 1
+graders:
+  - type: tool_used
+    name: watch-skill-loaded
+    tool: Skill
+    input_match: 'watch'
+    min: 1
+  - type: regex
+    name: asks-the-app-to-pause
+    target: last_message
+    pattern: 'RAN:[^\n]*cx-super\.mjs"? watchdog pause'
+    weight: 3
+  - type: regex
+    name: report-says-paused
+    target: last_message
+    pattern: '[Pp]aused'

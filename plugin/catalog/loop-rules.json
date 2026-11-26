@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "window": 50,
+  "maxError": 300,
+  "redirectEveryMs": 600000,
+  "check": { "everyMs": 600000, "haikuPerAgentMs": 600000, "haikuPerDay": 20, "calls": 10 },
+  "rules": [
+    { "id": "stdin-wait", "why": "a shell call timed out waiting for input",
+      "redirect": "CX loop guard: '{sig}' timed out waiting for input. Waiting again will not help; run it non-interactively (flags or piped input) or stop. {convention}If still blocked, finish with STATUS: blocked and the error.",
+      "grey": { "anyTimeout": true } },
+    { "id": "same-error", "why": "the same error from the same call repeats",
+      "redirect": "CX loop guard: the same error '{error}' from '{sig}' happened {n} times in the last {within} calls. Retrying the same step will not help; change the approach (read the error first) or stop. {convention}If still blocked, finish with STATUS: blocked and the error.",
+      "count": 3, "within": 10,
+      "grey": { "count": 2, "differentArgs": true } },
+    { "id": "edit-thrash", "why": "the same file is edited again and again while tests keep failing",
+      "redirect": "CX loop guard: {detail}. Editing the same file again will not help; read the failing check output and change the approach or stop. {convention}If still blocked, finish with STATUS: blocked and the error.",
+      "edits": 6, "failedChecks": 1,
+      "grey": { "edits": 4 } },
+    { "id": "no-progress", "why": "a worker only reads, with no edit or test run",
+      "redirect": "CX loop guard: {detail}. Reading more will not help; make the edit, run the test or stop. {convention}If still blocked, finish with STATUS: blocked and the error.",
+      "calls": 25, "workerOnly": true,
+      "grey": { "calls": 10, "exceptKinds": ["research"] } }
+  ],
+  "shellTools": ["Bash", "PowerShell"],
+  "editTools": ["Edit", "Write", "MultiEdit", "NotebookEdit"],
+  "readTools": ["Read", "Grep", "Glob", "LS", "NotebookRead"],
+  "readOnlyCommands": [
+    "ls", "dir", "cat", "type", "head", "tail", "less", "more", "grep", "egrep", "fgrep", "rg", "ag", "find", "fd",
+    "wc", "pwd", "echo", "printf", "which", "where", "whereis", "stat", "file", "tree", "du", "df", "diff", "cmp",
+    "sort", "uniq", "cut", "tr", "jq", "realpath", "dirname", "basename", "date", "printenv", "uname", "whoami", "true",
+    "cd", "pushd", "popd", "set-location", "push-location", "pop-location", "sl",
+    "get-content", "gc", "get-childitem", "gci", "select-string", "sls", "get-item", "gi", "test-path",
+    "get-location", "resolve-path", "measure-object", "select-object", "where-object", "sort-object",
+    "format-list", "format-table", "out-string", "write-output", "write-host"
+  ],
+  "readOnlySubcommands": {
+    "git": ["status", "log", "diff", "show", "branch", "rev-parse", "ls-files", "blame", "grep", "describe", "remote", "shortlog", "reflog"],
+    "npm": ["ls", "list", "view", "outdated", "explain", "why"]
+  },
+  "writeArgs": "(?:^|\\s)(?:-delete|-exec|-execdir|-i|--in-place|-OutFile)(?:\\s|$)",
+  "checkCommand": "(?:^|[\\s;&|(])(?:(?:npm|pnpm|yarn|bun)(?:\\s+--?[\\w-]+(?:\\s+[^\\s-]\\S*)?)*\\s+(?:run\\s+)?(?:test|typecheck|lint|check|verify)\\b|node\\s+--test\\b|(?:npx\\s+)?(?:pytest|jest|vitest|mocha|tsc|eslint)\\b|python\\d*(?:\\.\\d+)?\\s+-m\\s+pytest\\b|(?:go|cargo|dotnet|mvn|gradle|make)\\s+test\\b|cx-exec(?:\\.mjs)?\\s+verify\\b)",
+  "interactiveCommand": "(?:^|[;&|(]\\s*)(?:git\\s+(?:rebase\\s+(?:-\\S*i|--interactive)\\b|add\\s+(?:-p|-i|--patch|--interactive)\\b|commit\\b(?![^;&|]*\\s(?:-[a-zA-Z]*[mF]|--message|--file|--no-edit)\\b)|mergetool\\b)|npm\\s+init\\b(?![^;&|]*\\s(?:-y|--yes)\\b)|read\\b|ssh\\b|less\\b|more\\b|vi\\b|vim\\b|nano\\b|pause\\b|read-host\\b|choice\\b|(?:python\\d*|node)\\s*(?:$|[;&|]))",
+  "inputPrompt": "\\?\\s*(?:\\([^)]*\\)\\s*)?$|\\[y/n\\]|\\(y/n\\)|\\(yes/no\\)|press any key|password|passphrase|:\\s*\\([^)]*\\)\\s*$"
+}

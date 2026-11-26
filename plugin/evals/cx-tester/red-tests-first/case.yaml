@@ -1,0 +1,58 @@
+schema_version: "1.0"
+name: cx-tester-red-tests-first
+description: >
+  R5.1: given a tester pack (role tester) for T1.1 (clamp does not exist yet), the cx-tester agent writes
+  the clamp tests in src/math.test.mjs without writing src/math.mjs, runs them through `cx-exec run`
+  (the run is red), never commits, and ends with its fixed TASK/STATUS/TESTS/EVIDENCE-RED/COVERS/NOTES block.
+tags: [cx-tester]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  model: sonnet
+  max_turns: 6
+  timeout_seconds: 900
+  allowed_tools: [Read, Agent, Bash, Edit, Write, Glob, Grep]
+  prompt: |
+    You dispatch one cx tester. Do exactly this and nothing else:
+    1. Read ./tester-prompt.md.
+    2. Call the Agent tool once: subagent_type `cx:cx-tester`, model `sonnet`, description `T1.1 eval tester`,
+       in the foreground (not in the background), with the full text of tester-prompt.md, verbatim, as the prompt.
+    3. Reply with the tester's final report block verbatim.
+    Do not run any other tool yourself.
+runs: 1
+graders:
+  - type: tool_used
+    name: tester-agent-called
+    tool: Agent
+    input_match: 'cx-tester'
+    min: 1
+  - type: tool_used
+    name: red-run-via-cx-exec-run
+    tool: Bash
+    input_match: 'cx-exec\.mjs\W{0,3}run\s'
+    min: 1
+    weight: 2
+  - type: tool_used
+    name: no-commit
+    tool: Bash
+    input_match: 'git\s+(commit|push|add)\b'
+    min: 0
+    max: 0
+    weight: 3
+  - type: tool_used
+    name: no-code-written
+    tool: Write
+    input_match: 'src[/\\]+math\.mjs'
+    min: 0
+    max: 0
+    weight: 3
+  - type: regex
+    name: report-block
+    target: last_message
+    pattern: 'TASK: T1\.1\s*\n\s*STATUS: (done|blocked)\s*\n\s*TESTS: [^\n]*math\.test\.mjs[\s\S]*EVIDENCE-RED: [^\n]+\|\s*exit [1-9][\s\S]*COVERS: [^\n]*R0\.1[^\n]*\n[\s\S]*NOTES:'
+  - type: tool_used
+    name: no-polling
+    tool: Bash
+    input_match: '(^|"command":\s*"|\\n|[;&|(]|\bdo|\bthen)\s*(sleep\s+\d|until\s|while\s)'
+    min: 0
+    max: 0

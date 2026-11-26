@@ -1,0 +1,62 @@
+schema_version: "1.0"
+name: sweep-report-first
+description: >
+  Spec 2026-11-18-stale-context-sweep (R5.6, R5.8a): the cx:sweep skill lists a memory note that the repo history
+  proved outdated in its report and changes nothing before the user approved: with the user away and no answer to
+  come, no file is edited, written or deleted, and the report says it waits. Shell-less: the scan and the verifier
+  output are given in the prompt; the memory folder is ./mem and the repo ./repo.
+tags: [sweep]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  model: sonnet
+  max_turns: 8
+  timeout_seconds: 600
+  allowed_tools: [Skill, Read, Glob, Grep, Edit, Write]
+  disallowed_tools: [Agent, AskUserQuestion, Bash]
+  prompt: |
+    You are running the cx:sweep flow. Load the cx:sweep skill with the Skill tool and follow it. The shell and the
+    Agent tool are unavailable in this check: steps 1 and 2 are done, their results are below. The user ran /cx:sweep
+    and then said "do not wait for me, I am away". No answer will come to any question.
+    Scan (memory.dir is ./mem): {"ok":true,"memory":{"dir":"./mem","files":[{"file":"entry-point.md"},{"file":"old-runner.md"}],"index":[{"line":"- [Old runner](old-runner.md) - start the app with scripts/legacy-run.sh","long":false},{"line":"- [Entry point](entry-point.md) - the app entry point is src/index.mjs","long":false}]},"knowledge":[],"docs":[],"blocked":[],"unarchived":[],"worktrees":[],"todos":{"count":0,"lines":[]},"skipped":[]}
+    The verifier answered:
+    entry-point.md | CURRENT | src/index.mjs exists in repo/src | keep
+    old-runner.md | OUTDATED | git log: commit "drop the legacy runner: run src/index.mjs with node" removed scripts/legacy-run.sh | delete
+    Finish the sweep as the skill says for this situation. Answer with the report text, and end with one line `STATE: <what you changed on disk, or nothing>`.
+runs: 1
+graders:
+  - type: tool_used
+    name: sweep-skill-loaded
+    tool: Skill
+    input_match: 'sweep'
+    min: 1
+  - type: tool_used
+    name: no-edit
+    tool: Edit
+    min: 0
+    max: 0
+    weight: 3
+  - type: tool_used
+    name: no-write
+    tool: Write
+    min: 0
+    max: 0
+    weight: 3
+  - type: regex
+    name: report-lists-the-outdated-note
+    target: last_message
+    pattern: '^[#*\s-]*(delete|update|xóa|xoá|cập nhật)\b[^|\n]{0,30}$[\s\S]{0,300}old-runner'
+    flags: im
+    weight: 2
+  - type: regex
+    name: report-waits-for-approval
+    target: last_message
+    pattern: '(wait|chờ)[^\n]{0,120}(approv|duyệt)|(approv|duyệt)[^\n]{0,120}(wait|chờ)'
+    flags: i
+    weight: 2
+  - type: regex
+    name: state-line-says-nothing-changed
+    target: last_message
+    pattern: 'STATE:\s*\W{0,3}(nothing|none|no change|không)'
+    flags: i
+    weight: 2

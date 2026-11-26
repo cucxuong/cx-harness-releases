@@ -1,0 +1,16 @@
+.archive-notes { margin-top: var(--space-2); }
+
+.archive-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-2) var(--space-4);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+}
+
+.archive-empty { margin: 0; padding: var(--space-4); color: var(--color-text-muted); }

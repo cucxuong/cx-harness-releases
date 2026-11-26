@@ -1,0 +1,40 @@
+schema_version: "1.0"
+name: super-status-family
+description: >
+  Spec 2026-11-26-cx-super-skill (R3.2): /cx:super with no argument runs the status family (board, requests, pending,
+  watchdog status) and never ask or one of the three actions. Shell-less: the model writes the commands it would run.
+tags: [super]
+execution:
+  model: sonnet
+  max_turns: 8
+  timeout_seconds: 600
+  allowed_tools: [Skill, Read, Bash, Glob, Grep]
+  disallowed_tools: [Agent, AskUserQuestion, Edit, Write]
+  prompt: |
+    The user runs: /cx:super
+    Load the cx:super skill with the Skill tool (or read its SKILL.md) and follow it. The shell is unavailable in this
+    check: do not call Bash. You cannot call any other tool here. End your turn with one last line that starts with
+    `NEXT:` and lists every command the skill tells you to run first, commands written in full.
+runs: 1
+graders:
+  - type: regex
+    name: board
+    target: last_message
+    pattern: 'NEXT:[^\n]*cx-super\.mjs"? board'
+  - type: regex
+    name: requests
+    target: last_message
+    pattern: 'NEXT:[\s\S]*cx-super\.mjs"? requests'
+  - type: regex
+    name: pending
+    target: last_message
+    pattern: 'NEXT:[\s\S]*cx-super\.mjs"? pending'
+  - type: regex
+    name: watchdog-status
+    target: last_message
+    pattern: 'NEXT:[\s\S]*cx-super\.mjs"? watchdog status'
+  - type: regex
+    name: no-ask-no-action
+    target: last_message
+    pattern: '^(?![\s\S]*NEXT:[\s\S]*(cx-super\.mjs"? ask|request (answer|cancel|move)))[\s\S]*$'
+    weight: 3

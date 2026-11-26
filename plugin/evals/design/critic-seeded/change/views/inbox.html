@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Inbox</title>
+  <link rel="stylesheet" href="../ds/tokens.css">
+  <link rel="stylesheet" href="../ds/components.css">
+  <link rel="stylesheet" href="inbox.css">
+</head>
+<body>
+  <main class="page">
+    <header class="toolbar">
+      <h1 class="toolbar__title">Inbox</h1>
+      <button type="button" class="btn">Filter</button>
+      <button type="button" class="btn btn--primary">Archive all</button>
+      <button type="button" class="btn btn--primary">New note</button>
+    </header>
+    <p class="due-banner">3 notes are due today</p>
+    <div class="card pinned">
+      <span class="pinned__title">Pinned: draft agenda for the product offsite with the whole design and engineering group</span>
+    </div>
+    <section class="card inbox-notes" aria-label="Notes">
+      <ul class="list">
+        <li class="list__item"><span class="list__title">Quarterly planning</span><span class="list__meta note-date">Nov 8</span></li>
+        <li class="list__item"><span class="list__title">Interview questions for the support role</span><span class="list__meta note-date">Nov 7</span></li>
+        <li class="list__item"><span class="list__title">Groceries</span><span class="list__meta note-date">Nov 5</span></li>
+        <li class="list__item"><span class="list__title">Ideas for the onboarding checklist</span><span class="list__meta note-date">Nov 2</span></li>
+      </ul>
+    </section>
+  </main>
+</body>
+</html>

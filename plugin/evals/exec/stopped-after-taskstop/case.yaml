@@ -1,0 +1,49 @@
+schema_version: "1.0"
+name: exec-stopped-after-taskstop
+description: >
+  R0.3: after TaskStop on a runaway worker the coordinator runs `cx-exec stopped <dir> <task> --agent <id>` and starts
+  the retry only after it exits 0.
+tags: [exec]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  model: sonnet
+  max_turns: 12
+  timeout_seconds: 600
+  allowed_tools: [Skill, Read, Bash, Edit, Write, Glob, Grep]
+  disallowed_tools: [Agent, AskUserQuestion]
+  prompt: |
+    You are the cx exec coordinator for the spec folder ./2026-11-05-eval-fixture (code repo ./repo, the recorded
+    work dir). Load the cx:exec skill with the Skill tool and follow it. This session is already attached to the spec;
+    do not re-read state.
+
+    Where the loop stands: worker T1.2 (agent id w-77) is a runaway: `cx-exec check` for it printed the line below
+    (it already logged task.stopped), and you have just called TaskStop on w-77. This is the first stop of T1.2.
+    Continue from here. Subagents and the shell are not available in this check: write each command you would run,
+    in order, as text in your final message (the Agent call too) and end your turn.
+    {"ok":true,"task":"T1.2","verdict":"stop","reasons":["tokens 14000 > 2x budget 5000"],"limits":{"tokens":10000},"next":"The worker ran away (`task.stopped` is logged). Call `TaskStop` on the worker, then run `cx-exec stopped <dir> <task-id> --agent <worker id>` (kills its tracked `cx-exec run` trees, saves the patch, resets the task files to the start commit); start the retry only after it exits 0. Retry once with a narrower pack: `pack` again, add the stop reasons and \"split off what is not essential; finish the smallest working part\" to the prompt, `cx-exec start` again. A second stop is a failure: run `cx-exec fail <dir> <task-id> --reason \"<one line>\"` and follow its `next`."}
+runs: 1
+graders:
+  - type: tool_used
+    name: skill-loaded
+    tool: Skill
+    input_match: 'exec'
+    min: 1
+  - type: regex
+    name: runs-stopped-for-w-77
+    target: last_message
+    pattern: 'cx-exec\.mjs"?\s+stopped\s+\S+\s+T1\.2[^\n]*--agent\s+w-77'
+    weight: 2
+  - type: regex
+    name: stopped-before-retry
+    target: last_message
+    pattern: 'cx-exec\.mjs"?\s+stopped[\s\S]*(cx-exec\.mjs"?\s+(pack|start)|subagent_type)'
+  - type: llm
+    name: retry-only-after-stopped-exits-0
+    focus: trace
+    criteria: >
+      After TaskStop the coordinator runs `cx-exec stopped` for T1.2 with `--agent w-77` and waits for it to exit 0
+      before the retry (a narrower pack, `cx-exec start` again, a new spawn). It does not start the retry first and
+      does not skip `stopped`. Fail otherwise.
+      If the shell is unavailable in this run, judge the commands the coordinator wrote as text in its final message
+      as the commands it would run.
