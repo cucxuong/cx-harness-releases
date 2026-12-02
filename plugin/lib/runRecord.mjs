@@ -126,7 +126,7 @@ export function treeOf(cwd) {
   }
 }
 
-export function appendGreen(repo, { commit, tree, source, parts, e2e, golden }) {
+export function appendGreen(repo, { commit, tree, source, parts, e2e, golden, crashRerun }) {
   const file = recordFile(repo);
   if (!file || !tree) return null;
   const rec = {
@@ -137,6 +137,7 @@ export function appendGreen(repo, { commit, tree, source, parts, e2e, golden }) 
     parts: (parts ?? []).map(({ cwd, key, text, e2e: pe }) => ({ cwd, key, text, e2e: pe ?? null })),
     e2e: e2e ?? null,
     golden: golden === true,
+    ...(crashRerun?.length && { crashRerun }),
   };
   appendFileSync(file, `${JSON.stringify(rec)}\n`);
   return rec;

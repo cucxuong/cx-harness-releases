@@ -118,13 +118,11 @@ export async function cmdPack({ pos, flags }) {
   let band = flags.band;
   if (band === undefined) { try { band = currentBand({ env, sessions: readSessionLimits(), usage: loadStats().usage, configDir: bandFolder(dirname(dirname(dir))) }); } catch { } }
   const failed = failedTasks(dir);
-  let sig;
-  if (flags.signals) { try { sig = JSON.parse(readFileSync(flags.signals, 'utf8')); } catch { fail(`unreadable --signals file: ${flags.signals}`); } }
   const finalTier = (name, group) => {
     const named = asInput(name);
     if (named !== 'max') return { tier: resolveTier(named) };
-    const m = maxTier('max', { hard: group.some((t) => hardIds.has(t.id)), failedBefore: group.every((t) => failed.has(t.id)), taskKind: 'agent', signals: sig });
-    return { tier: m.tier === 'fable' ? resolveTier('fable', m.effort) : resolveTier('max') };
+    const m = maxTier('max', { hard: group.some((t) => hardIds.has(t.id)), failedBefore: group.every((t) => failed.has(t.id)) });
+    return { tier: resolveTier('max', m.effort) };
   };
   const { tier } = finalTier(tierName, tasks);
   const level = String(fm.level ?? '');

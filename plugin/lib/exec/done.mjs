@@ -8,6 +8,7 @@ import { resolve as resolveDecision } from '../decide.mjs';
 import { totalTokens } from '../usage.mjs';
 import { publishTopic } from '../board.mjs';
 import { testerRecord } from '../tester.mjs';
+import { autoHandoff } from '../handoff.mjs';
 import { TIERS, TIER_ORDER, agentUsage, codeDir, fail, gitIn, jsonl, out, read, readUsage, specDir, workerHold } from './common.mjs';
 import { checkReport } from './verify.mjs';
 
@@ -151,6 +152,12 @@ export function cmdDone({ pos, flags }) {
   } catch (e) {
     digestWarning = `digest.md not written: ${e.message}`;
   }
+  let handoffWarning = '';
+  try {
+    autoHandoff(dir);
+  } catch (e) {
+    handoffWarning = `handoff.md not written: ${e.message}`;
+  }
   const specStatus = syncSpecStatus(dir);
   publishTopic(dir);
   const { resolved, warnings } = resolveTaskDecisions(dir, id, {
@@ -160,7 +167,7 @@ export function cmdDone({ pos, flags }) {
   });
   out({
     ok: true, task: id, level, status: `done (${commit})`, evidence: normPath(join(dir, 'evidence', `${id}.md`)),
-    ...(resolved.length && { resolved }), ...((warnings.length || digestWarning) && { warning: [...warnings, digestWarning].filter(Boolean).join('; ') }),
+    ...(resolved.length && { resolved }), ...((warnings.length || digestWarning || handoffWarning) && { warning: [...warnings, digestWarning, handoffWarning].filter(Boolean).join('; ') }),
     ...(specStatus && { spec_status: specStatus }),
   });
 }

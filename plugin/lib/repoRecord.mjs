@@ -1,9 +1,9 @@
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { isAbsolute, join, relative } from 'node:path';
 import { parseRequirements } from './specdoc.mjs';
 import { statusKind } from './progress.mjs';
-import { readTickets, sectionLines, topicText } from './topic.mjs';
+import { readTickets, requirementTexts, sectionLines, topicFm, topicText } from './topic.mjs';
 
 export const AREAS_DIR = 'docs/areas';
 export const AREA_INDEX = `${AREAS_DIR}/README.md`;
@@ -17,6 +17,7 @@ const CITED_PATH = /^(plugin|app|tests|docs)\/[^\s<>*?{}[\]]*$/;
 const TEST_FILE = /(^|\/)(tests?|e2e|__tests__)\/|\.(test|spec)\.[cm]?[jt]sx?$/;
 
 const read = (f) => { try { return readFileSync(f, 'utf8'); } catch { return ''; } };
+const present = (repo, p) => existsSync(join(repo, p)) || spawnSync('git', ['check-ignore', '-q', '--', p], { cwd: repo, windowsHide: true }).status === 0;
 const git = (cwd, args) => spawnSync('git', args, { cwd, encoding: 'utf8', windowsHide: true, maxBuffer: 64 * 1024 * 1024 });
 const listOf = (v) => String(v ?? '').trim().replace(/^\[|\]$/g, '').split(',').map((s) => s.trim().replace(/^["'`]|["'`]$/g, '')).filter(Boolean);
 
@@ -89,7 +90,7 @@ export function checkAreas(repo) {
     if (!PREFIX.test(a.prefix)) at(a, pl, `prefix "${a.prefix}" is not 2 to 8 capital letters`);
     else if (owner.has(a.prefix)) at(a, pl, `prefix ${a.prefix} is also used by ${owner.get(a.prefix)}`);
     else owner.set(a.prefix, a.file);
-    for (const p of a.paths) if (!existsSync(join(repo, p))) at(a, a.lines.paths ?? 1, `paths entry ${p} does not exist`);
+    for (const p of a.paths) if (!present(repo, p)) at(a, a.lines.paths ?? 1, `paths entry ${p} does not exist`);
     for (const e of a.entries) {
       const m = AREA_ID.exec(e.id);
       if (!m) at(a, e.line, `${e.id} is not an id <PREFIX>-D<n> or <PREFIX>-R<n>`);
@@ -102,7 +103,7 @@ export function checkAreas(repo) {
     a.text.split(/\r?\n/).forEach((l, i) => {
       for (const m of l.matchAll(/`([^`\n]+)`/g)) {
         const p = m[1].trim();
-        if (CITED_PATH.test(p) && !existsSync(join(repo, p))) at(a, i + 1, `path ${p} does not exist`);
+        if (CITED_PATH.test(p) && !present(repo, p)) at(a, i + 1, `path ${p} does not exist`);
       }
     });
     if (a.bytes > AREA_MAX_BYTES) at(a, 1, `${a.bytes} bytes, over ${AREA_MAX_BYTES}`);
@@ -211,15 +212,94 @@ export function recordState(dir, work, topicId, skipped = new Map()) {
   return { ids, areas, carried, missing, problems: checkAreas(work), replaced: replaceProblems(work, areas, replaces) };
 }
 
+export const RECORD_LEVELS = new Set(['L2', 'L3']);
+export const recordLevel = (dir) => RECORD_LEVELS.has(String(topicFm(dir).level ?? '').trim());
+export const NOT_RECORD_LEVEL = 'level below L2: the decisions stay in the topic, no docs/areas entries';
+export const recordSkip = (dir, branch) => (!branch ? 'the topic changes no repository' : recordLevel(dir) ? null : NOT_RECORD_LEVEL);
+
+const bestArea = (areas, files) => {
+  let best = null;
+  let hits = 0;
+  for (const a of areas) {
+    const n = files.filter((f) => a.paths.some((p) => covers(p, f))).length;
+    if (n > hits) { best = a; hits = n; }
+  }
+  return best;
+};
+
+const filesOfTicket = (t) => (/^- files: (.*)$/m.exec(t.result ?? '')?.[1] ?? '').split(/[\s,]+/).map((f) => f.replace(/\\/g, '/')).filter(Boolean);
+
+export function draftEntries(dir, topicId, areas, missing, changed) {
+  const replacing = new Set(topicIds(dir).replaces.map((r) => r.id));
+  const decisions = new Map();
+  for (const l of sectionLines(topicText(dir), 'Decisions')) {
+    const m = /^- (D\d+)\s+(?:\([^)]*\)\s+)?(.*)$/.exec(l);
+    if (m && !decisions.has(m[1])) decisions.set(m[1], m[2].trim());
+  }
+  const reqs = requirementTexts(dir);
+  const tickets = readTickets(dir);
+  const fallback = bestArea(areas, changed);
+  const next = new Map();
+  const nextId = (a, kind) => {
+    const key = `${a.prefix}-${kind}`;
+    if (!next.has(key)) {
+      next.set(key, Math.max(0, ...a.entries.map((e) => AREA_ID.exec(e.id)).filter((m) => m && m[1] === a.prefix && m[2] === kind).map((m) => Number(m[3]))) + 1);
+    }
+    const n = next.get(key);
+    next.set(key, n + 1);
+    return `${a.prefix}-${kind}${n}`;
+  };
+  const out = [];
+  for (const id of missing) {
+    if (replacing.has(id)) continue;
+    const isD = id.startsWith('D');
+    const text = String((isD ? decisions.get(id) : reqs.get(id)) ?? '').replace(new RegExp(`^${id.replace('.', '\\.')}\\s+`), '').trim();
+    if (!text) continue;
+    const own = isD ? [] : tickets.filter((t) => t.requirements.some((r) => r.id === id)).flatMap(filesOfTicket);
+    const area = (own.length && bestArea(areas, own)) || fallback;
+    if (!area || !PREFIX.test(area.prefix)) continue;
+    const kind = isD ? 'D' : 'R';
+    const entry = nextId(area, kind);
+    out.push({ id, file: area.file, entry, line: `- ${entry} ${text.replace(/[.\s]+$/, '')}. (from ${topicId} ${id})` });
+  }
+  return out;
+}
+
+export function writeDraft(work, drafts) {
+  const byFile = new Map();
+  for (const d of drafts) byFile.set(d.file, [...(byFile.get(d.file) ?? []), d]);
+  for (const [file, list] of byFile) {
+    const abs = join(work, file);
+    const lines = read(abs).split(/\r?\n/);
+    for (const kind of ['D', 'R']) {
+      const add = list.filter((d) => d.entry.split('-')[1].startsWith(kind)).map((d) => d.line);
+      if (!add.length) continue;
+      const head = lines.findIndex((l) => new RegExp(`^##\\s+${kind === 'D' ? 'Decisions' : 'Requirements'}\\s*$`, 'i').test(l));
+      if (head < 0) { lines.push('', `## ${kind === 'D' ? 'Decisions' : 'Requirements'}`, ...add); continue; }
+      let at = head + 1;
+      for (let i = head + 1; i < lines.length && !/^##\s/.test(lines[i]); i++) if (ENTRY.test(lines[i])) at = i + 1;
+      lines.splice(at, 0, ...add);
+    }
+    writeFileSync(abs, lines.join('\n'));
+  }
+}
+
 export function recordBlock(dir, work, topicId) {
+  if (!recordLevel(dir)) return { applies: false, reason: NOT_RECORD_LEVEL };
   const { skipped } = readRecordFile(dir);
-  if (!work) return { work_dir: null, areas: [], touched: [], uncovered: [], missing: topicIds(dir).ids.filter((id) => !skipped.has(id)) };
+  if (!work) return { work_dir: null, areas: [], touched: [], uncovered: [], missing: topicIds(dir).ids.filter((id) => !skipped.has(id)), draft: [] };
   const s = recordState(dir, work, topicId, skipped);
   const changed = changedFiles(work) ?? [];
   const touched = s.areas.filter((a) => changed.some((f) => a.paths.some((p) => covers(p, f))))
     .map((a) => ({ area: a.area, file: a.file, entries: a.entries.filter((e) => e.state === 'in force').map((e) => e.id) }));
   const uncovered = changed.filter((f) => !TEST_FILE.test(f) && !f.startsWith('docs/') && !s.areas.some((a) => a.paths.some((p) => covers(p, f))));
-  return { work_dir: work, areas: s.areas.map((a) => a.file), touched, uncovered, missing: s.missing };
+  const draft = draftEntries(dir, topicId, s.areas, s.missing, changed).map(({ id, file, line }) => ({ id, file, line }));
+  return { work_dir: work, areas: s.areas.map((a) => a.file), touched, uncovered, missing: s.missing, draft };
+}
+
+export function draftFor(dir, work, topicId, skipped) {
+  const s = recordState(dir, work, topicId, skipped);
+  return draftEntries(dir, topicId, s.areas, s.missing, changedFiles(work) ?? []);
 }
 
 export function commitRecord(work, topicId) {

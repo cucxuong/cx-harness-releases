@@ -17,7 +17,7 @@ import { NEXT, finishRefusedNext, mergeRefusedNext } from '../lib/next.mjs';
 import { isDone, lockCheck, lockedFiles, needsTester } from '../lib/tester.mjs';
 
 const LIST_FLAGS = ['files'];
-const BOOL_FLAGS = ['no-worktree'];
+const BOOL_FLAGS = ['no-worktree', 'keep-branch', 'no-push'];
 
 function parseArgs(argv) {
   const pos = [];
@@ -67,15 +67,26 @@ function repoOf(flags) {
   return normPath(flags.repo);
 }
 
+function keptBranch(repo) {
+  const r = spawnSync('git', ['symbolic-ref', '-q', '--short', 'HEAD'], { cwd: repo, encoding: 'utf8' });
+  const name = r.status === 0 ? r.stdout.trim() : '';
+  if (!name) fail('start --keep-branch: HEAD is detached, there is no current branch to keep');
+  const base = defaultBranch(repo);
+  if (name === base) fail(`start --keep-branch: the current branch is ${base}, the base branch of this repo; check out a work branch first`);
+  return name;
+}
+
 function start(specDir, flags) {
   const repo = repoOf(flags);
   const spec = readSpec(specDir);
   const spike = spec.fm.level === 'spike';
-  const branch = `${spike ? 'spike' : 'cx'}/${spec.id}`;
+  if (flags['keep-branch'] && !flags['no-worktree']) fail('start: --keep-branch needs --no-worktree');
+  const current = flags['keep-branch'] ? keptBranch(repo) : null;
+  const branch = current ?? `${spike ? 'spike' : 'cx'}/${spec.id}`;
   let worktree = '';
   const exists = gitOk(repo, ['rev-parse', '--verify', '-q', `refs/heads/${branch}`]);
   if (flags['no-worktree']) {
-    git(repo, exists ? ['checkout', branch] : ['checkout', '-b', branch]);
+    if (!current) git(repo, exists ? ['checkout', branch] : ['checkout', '-b', branch]);
   } else {
     worktree = normPath(join(repo, '..', '.cx-wt', basename(repo), spec.id));
     if (!existsSync(worktree)) {
@@ -268,6 +279,12 @@ function finish(specDir, flags) {
       + `Run the eval cases (plugin/evals) on the old text and on the new text, and write both results into evidence/eval.md of the topic`);
   }
   const override = missing.length ? { reason, points: missing } : null;
+  if (flags['no-push']) {
+    const head = git(cwd, ['rev-parse', '--short', 'HEAD']);
+    if (override) append(join(specDir, 'ledger.jsonl'), { type: 'dod.override', spec: spec.id, at: 'finish', reason: override.reason, points: override.points });
+    append(join(specDir, 'ledger.jsonl'), { type: 'git.finish.local', spec: spec.id, branch, head });
+    return out({ ok: true, pushed: false, branch, head, next: NEXT.finishLocal });
+  }
   git(cwd, ['push', '-u', 'origin', branch]);
   if (override) append(join(specDir, 'ledger.jsonl'), { type: 'dod.override', spec: spec.id, at: 'finish', reason: override.reason, points: override.points });
   const tmp = mkdtempSync(join(tmpdir(), 'cx-pr-'));
@@ -470,6 +487,9 @@ function merge(specDir, flags) {
 const [cmd, ...rest] = process.argv.slice(2);
 const { pos, flags } = parseArgs(rest);
 const CMDS = { start, commit, finish, merge };
-if (!CMDS[cmd]) fail('usage: cx-git start|commit|finish|merge <spec-dir> --repo <path> [finish: --force "<reason>"] [merge: --pr <n> --by user --force "<reason>"]');
+if (!CMDS[cmd]) {
+  fail('usage: cx-git start|commit|finish|merge <spec-dir> --repo <path> [start: --no-worktree [--keep-branch]] '
+    + '[finish: --no-push --force "<reason>"] [merge: --pr <n> --by user --force "<reason>"]');
+}
 if (!pos[0]) fail('missing <spec-dir>');
 CMDS[cmd](normPath(pos[0]), flags, pos);

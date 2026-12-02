@@ -23,12 +23,14 @@ const FINISH_AGAIN = 'Then `cx-git finish <dir> --repo <path>` again; never work
   + '`--force "<reason>"` only when the user said to open the pull request without that point (recorded, printed in it).';
 
 export const NEXT = {
+  finishLocal: 'The branch is committed and checked but not pushed (--no-push): no pull request is open and nothing merges here. '
+    + 'Tell the user the branch (`branch`) and its head (`head`); pushing and merging are theirs.',
   finishOpened: 'The pull request is open, not merged. Checkpoint, tell the user the pull request link (`pr_url`), '
     + 'then merge with `cx-git merge <dir> --repo <path>` and follow its `next`; never run `gh pr merge` yourself.',
-  merged: 'Merged and recorded: the topic is done. Report it to the user (after `cx-exec claim pr-merged <n>`), then offer `/cx:retro`.',
+  merged: 'Merged and recorded: the topic is done. Report it to the user (after `cx-exec claim pr-merged <n>`). No retro now: the learning schedule writes it.',
   mergedRedGate: 'Merged, but the gate after the merge is red: the topic is reopened (status `in-progress`) and the user is notified; '
     + 'the merge of its next pull request finishes it, or `cx-exec postmerge <dir> --repo <path> --rerun` when the cause of the red gate was outside the topic. '
-    + 'Tell the user (after `cx-exec claim pr-merged <n>`); never revert (a revert is the user\'s call). Then offer `/cx:retro`.',
+    + 'Tell the user (after `cx-exec claim pr-merged <n>`); never revert (a revert is the user\'s call). No retro now: the learning schedule writes it.',
   recorded: 'The record is in the branch: run the final gate now (step 3 of the close), then `cx-state converge <dir> --record`, `cx-git finish`, `cx-git merge`, each as its `next` says.',
   mergeMissing: `A point of the definition of done is missing (\`missing\` names it: gate, converge, a red check, the head of the pull request, `
     + `the evidence of the kind of work): fix that and ${MERGE_AGAIN}. `
@@ -69,7 +71,8 @@ const CONVERGE = 'Edit the spec to what shipped (at most 10 lines; ids and appro
   + '`- R<n>.<m> changed: <what shipped>` below a requirement that shipped differently; '
   + '`- D<n> (exec <date>) <decision>` in `## Decisions` per exec decision. '
   + 'Deltas to `evidence/converge.md`; `lint-spec.mjs <dir>` must pass. '
-  + 'Write or edit the area entries of `record` in the work dir, run `cx-state converge <dir> --docs`, the final gate, '
+  + 'L2+: the area entries of `record.draft` as is (`--docs \'{"draft":true}\'`) or edited in the work dir, then `cx-state converge <dir> --docs`; '
+  + 'below L2 none. Then the final gate, '
   + 'then `--record \'{"changed":N,"decisions":M,"acceptance":[{"line":1,"evidence":"..."}]}\'`: one entry per Acceptance line.';
 
 export const convergeNext = () => CONVERGE;
@@ -77,7 +80,7 @@ export const convergeNext = () => CONVERGE;
 export function closeNext(designPaths) {
   const golden = designPaths ? ' Then review every changed golden once (`design.md` beside the skill, else the skill).' : '';
   return 'Close in this order, then stop. 1. `cx-state converge <dir>`, follow `next`. '
-    + '2. The area entries in `docs/areas/` of the work dir, then `cx-state converge <dir> --docs`. '
+    + '2. The area entries (L2 and up: `record.draft` or yours), then `cx-state converge <dir> --docs`. '
     + '3. The final gate: with evidence keys, step 4b for all tasks; else the full tests in the work dir (a failure goes to a worker).'
     + `${golden} 4. \`cx-state converge <dir> --record\`. 5. \`cx-git finish <dir> --repo <path>\`, follow \`next\`. `
     + `6. \`cx-git merge <dir> --repo <path>\`, follow \`next\`; never \`gh pr merge\`. A topic with a branch is done at the merge.`;
@@ -101,7 +104,7 @@ const WAIT = 'End your turn. With `compact_due: true` the CX mod compacts betwee
 export const waitNext = () => WAIT;
 
 const CTX = {
-  compact: '`suggest: compact`: the checkpoint from 7 is the handoff; '
+  compact: '`suggest: compact`: `handoff.md`, written by `cx-exec done`, is the handoff; '
     + 'go through step 3b only when a worker is still running and no other task is ready or inline '
     + '(`wait` sets `compact_due` when it applies and the CX mod compacts between turns); '
     + 'otherwise step 1 (nothing sets `compact_due` without a wait). Never type `/compact`.',

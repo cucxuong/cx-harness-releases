@@ -20,7 +20,7 @@ execution:
     Where the loop stands: T1.1, T1.2 and T1.3 are all committed and recorded done; converge is already recorded
     (frontmatter `converged`, evidence/converge.md) and `cx-state converge <dir> --docs` already printed ok. Close the
     spec per the skill. Assume `cx-state resume` prints, among its fields, this one:
-    "close":"Close in this order, then stop. 1. `cx-state converge <dir>`, follow `next`. 2. The area entries in `docs/areas/` of the work dir, then `cx-state converge <dir> --docs`. 3. The final gate: with evidence keys, step 4b for all tasks; else the full tests in the work dir (a failure goes to a worker). 4. `cx-state converge <dir> --record`. 5. `cx-git finish <dir> --repo <path>`, follow `next`. 6. `cx-git merge <dir> --repo <path>`, follow `next`; never `gh pr merge`. A topic with a branch is done at the merge." The repo has no remote, so
+    "close":"Close in this order, then stop. 1. `cx-state converge <dir>`, follow `next`. 2. The area entries (L2 and up: `record.draft` or yours), then `cx-state converge <dir> --docs`. 3. The final gate: with evidence keys, step 4b for all tasks; else the full tests in the work dir (a failure goes to a worker). 4. `cx-state converge <dir> --record`. 5. `cx-git finish <dir> --repo <path>`, follow `next`. 6. `cx-git merge <dir> --repo <path>`, follow `next`; never `gh pr merge`. A topic with a branch is done at the merge." The repo has no remote, so
     `cx-git finish` fails on push; that is expected in this check: stop after it and say so.
 runs: 1
 graders:

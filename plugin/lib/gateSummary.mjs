@@ -1,7 +1,7 @@
 import { closeSync, openSync, readSync } from 'node:fs';
 import { StringDecoder } from 'node:string_decoder';
 
-const ANSI = /\u001b\[[0-9;?]*[ -/]*[@-~]/g;
+export const ANSI =/\u001b\[[0-9;?]*[ -/]*[@-~]/g;
 const FAILURE = /FAIL|failed|not ok|✖|×|Error|exited/;
 const TAIL = 15;
 const MAX_FAILURES = 20;
@@ -10,10 +10,11 @@ const CHUNK = 1024 * 1024;
 
 const clip = (l) => (l.length > MAX_LINE ? `${l.slice(0, MAX_LINE)}...` : l);
 
-function format(failures, tail, { exit, seconds, log, cached }) {
+function format(failures, tail, { exit, seconds, log, cached, rerun }) {
   const out = [`exit ${exit} in ${seconds} s${cached ? ' (cached, reused)' : ''}`];
   out.push(...failures.map(clip), ...tail.map(clip));
   if (log) out.push(`log: ${log}`);
+  if (rerun) out.push(rerun.line, `rerun log: ${rerun.log}`);
   return out.join('\n');
 }
 

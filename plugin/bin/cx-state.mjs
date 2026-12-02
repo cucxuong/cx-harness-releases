@@ -22,8 +22,11 @@ import { boardFile, publishTopic, writeBoard } from '../lib/board.mjs';
 import { decide, resolve as resolveDecision } from '../lib/decide.mjs';
 import { loadEvents, median } from '../lib/signals.mjs';
 import { NEXT, closeNext, convergeNext, ctxNext, waitNext } from '../lib/next.mjs';
-import { AREAS_DIR, AREA_INDEX, RECORD_FILE, commitRecord, recordBlock, recordMarkdown, recordState, topicIds } from '../lib/repoRecord.mjs';
+import {
+  AREAS_DIR, AREA_INDEX, NOT_RECORD_LEVEL, RECORD_FILE, commitRecord, draftFor, recordBlock, recordLevel, recordMarkdown, recordState, topicIds, writeDraft,
+} from '../lib/repoRecord.mjs';
 import { cleanupMerged } from '../lib/mergedCleanup.mjs';
+import { autoHandoff, writeHandoff } from '../lib/handoff.mjs';
 
 const RESUME_MAX = 4000;
 const out = (o) => process.stdout.write(JSON.stringify(o) + '\n');
@@ -303,7 +306,7 @@ function convergeWorkDir(dir, flags) {
 
 function cmdConverge({ pos, flags }) {
   if (!pos[0]) {
-    fail('usage: converge <spec-dir> [--repo <path>] [--docs \'{"skip":[{"ids":"D1 D3","why":"<reason>"}]}\' '
+    fail('usage: converge <spec-dir> [--repo <path>] [--docs \'{"draft":true,"skip":[{"ids":"D1 D3","why":"<reason>"}]}\' '
       + '| --record \'{"changed":N,"decisions":M,"acceptance":[{"line":1,"evidence":"..."}]}\']');
   }
   const dir = resolve(pos[0]);
@@ -352,9 +355,14 @@ function docsConverge(dir, flags) {
     fail(`--docs needs '{"skip":[{"ids":"D1 D3","why":"<reason>"}]}', got: ${raw}`);
   }
   const id = topicFm(dir).id || basename(dir);
+  const ledger = join(dir, 'ledger.jsonl');
+  if (!recordLevel(dir)) {
+    append(ledger, { type: 'record', applies: false, reason: 'level', carried: 0, skipped: 0, sha: null });
+    return out({ ok: true, applies: false, reason: NOT_RECORD_LEVEL, carried: 0, skipped: 0, sha: null, next: NEXT.recorded });
+  }
+  if (rec.draft !== undefined && rec.draft !== true && rec.draft !== false) fail(`--docs "draft" is true or false, got: ${JSON.stringify(rec.draft)}`);
   const work = convergeWorkDir(dir, flags);
   if (!work) fail('converge --docs needs a work dir: the topic has no worktree; pass --repo <path>');
-  const ledger = join(dir, 'ledger.jsonl');
   if (!existsSync(join(work, AREA_INDEX))) {
     append(ledger, { type: 'record', applies: false, carried: 0, skipped: 0, sha: null });
     return out({ ok: true, applies: false, work_dir: work, carried: 0, skipped: 0, sha: null, next: NEXT.recorded });
@@ -371,6 +379,11 @@ function docsConverge(dir, flags) {
       else if (why) skipped.set(x, why);
     }
   }
+  let drafted = [];
+  if (rec.draft === true && !items.length) {
+    drafted = draftFor(dir, work, id, skipped);
+    writeDraft(work, drafted);
+  }
   const s = recordState(dir, work, id, skipped);
   items.unshift(...s.problems);
   items.push(...s.missing.map((x) => `${x} is neither carried (from ${id} ${x}) nor skipped`), ...s.replaced);
@@ -384,7 +397,8 @@ function docsConverge(dir, flags) {
   const carried = s.ids.filter((x) => s.carried.has(x)).length;
   const skippedCount = s.ids.length - carried;
   append(ledger, { type: 'record', carried, skipped: skippedCount, sha });
-  out({ ok: true, applies: true, work_dir: work, carried, skipped: skippedCount, sha, record: `evidence/${RECORD_FILE}`, next: NEXT.recorded });
+  const draftedIds = drafted.length ? { drafted: drafted.map((d) => `${d.id} -> ${d.entry}`) } : {};
+  out({ ok: true, applies: true, work_dir: work, carried, skipped: skippedCount, ...draftedIds, sha, record: `evidence/${RECORD_FILE}`, next: NEXT.recorded });
 }
 
 function recordConverge(dir, raw) {
@@ -421,10 +435,7 @@ function cmdCheckpoint({ pos, flags }) {
   const dir = resolve(pos[0]);
   if (!existsSync(dir)) fail(`no such dir: ${dir}`);
   const now = new Date().toISOString();
-  writeFileSync(join(dir, 'handoff.md'),
-    `# Handoff\n\nUpdated: ${now}\n\n## State\n${flags.state}\n\n## Next\n${flags.next}\n\n## Open with user\n${flags.open ?? 'none'}\n`);
-  const session = process.env.CLAUDE_CODE_SESSION_ID;
-  const ev = append(join(dir, 'ledger.jsonl'), { type: 'checkpoint', state: flags.state, next: flags.next, ...(flags.open ? { open: flags.open } : {}), ...(session ? { session } : {}) });
+  const ev = writeHandoff(dir, { state: flags.state, next: flags.next, open: flags.open, now });
   const specStatus = syncSpecStatus(dir);
   publishTopic(dir);
   out({ ok: true, handoff: join(dir, 'handoff.md'), event: ev.id, updated: now, ...(specStatus && { spec_status: specStatus }) });
@@ -625,6 +636,7 @@ function cmdWait({ pos, flags }) {
   const d = tokens >= 0
     ? waitDecision({ dir, tokens, ttlMin: envNum(env.CX_CACHE_TTL_MIN, 60), idle })
     : { tokens: null, compact_due: false, reason: 'context unknown: no --tokens and no statusline reading in the last 10 min', wait_min: null, workers: [] };
+  const handoff = autoHandoff(dir);
   if (d.wait_min != null && tokens >= 0) {
     const workers = d.workers.map((w) => w.task).sort().join(',');
     const prev = readLedger(join(dir, 'ledger.jsonl')).filter((e) => e.type === 'wait.decision' && e.session === id).pop();
@@ -633,7 +645,7 @@ function cmdWait({ pos, flags }) {
     }
   }
   updateSession(id, { compact_due: d.compact_due ? { at: new Date().toISOString(), spec: normPath(dir), tokens, wait_min: d.wait_min } : null });
-  out({ ok: true, session: id, ...d, next: waitNext() });
+  out({ ok: true, session: id, ...d, handoff: { state: handoff.state, next: handoff.next }, next: waitNext() });
 }
 
 const TASK_REPORT_TOKENS = 1500;

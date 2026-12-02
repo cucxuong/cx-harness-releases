@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { append } from './ledger.mjs';
 import { configDirOf, cxHome, normPath, samePath } from './paths.mjs';
 import { listProjects } from './project.mjs';
-import { loadEnv } from './env.mjs';
+import { DEFAULTS, loadEnv } from './env.mjs';
 import { computeSignals, loadEvents, median } from './signals.mjs';
 import { specInfo } from '../bin/cx-state.mjs';
 import { readTickets, topicDirs } from './topic.mjs';
@@ -183,7 +183,7 @@ export function windowRemaining({ env, sessions, usage = [], now = Date.now(), c
 
 export function allowedConcurrency({ queue = [], env, stats, sessions, now, configDir, limits } = {}) {
   const v = env?.values ?? env ?? {};
-  const max = Math.max(0, parseInt(v.CX_MAX_WORKERS ?? '3', 10) || 0);
+  const max = Math.max(0, parseInt(v.CX_MAX_WORKERS ?? DEFAULTS.CX_MAX_WORKERS, 10) || 0);
   if (exhaustedWindow(limitReading({ snap: limits, sessions, configDir }), now ?? Date.now())) return 0;
   const win = windowRemaining({ env: v, sessions, usage: stats?.usage, now, configDir });
   if (win.unknown) return max;

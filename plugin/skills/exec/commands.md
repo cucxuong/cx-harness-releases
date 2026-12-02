@@ -24,7 +24,7 @@ cx-exec.mjs run <dir> <task-id> --gate [--repo <path>] -- "<shell command>"   # 
 cx-git.mjs start <dir> --repo <path>
 cx-git.mjs commit <dir> <task-id> --repo <path> --files <path>...
 cx-state.mjs converge <dir> [--repo <path>] [--record '{"changed":N,"decisions":M,"acceptance":[{"line":1,"evidence":"..."}]}']   # every task done: checklist, the Acceptance lines and `record` (area files, touched areas, uncovered files, missing ids); --record: evidence per Acceptance line, converged + ledger
-cx-state.mjs converge <dir> --docs '{"skip":[{"ids":"D1 D3","why":"<reason>"}]}' [--repo <path>]   # before the final gate: checks docs/areas of the work dir, every D<n> and R<n>.<m> carried or skipped; commits docs/areas, writes evidence/record.md, ledger record
+cx-state.mjs converge <dir> --docs '{"draft":true,"skip":[{"ids":"D1 D3","why":"<reason>"}]}' [--repo <path>]   # before the final gate, L2 and up (below: applies false): draft:true writes the entries converge drafted; checks docs/areas of the work dir, every D<n> and R<n>.<m> carried or skipped; commits docs/areas, writes evidence/record.md, ledger record
 lint-spec.mjs <dir>
 cx-git.mjs finish <dir> --repo <path> [--force "<reason>"]   # refuses a topic that is not converged, or (evidence keys) has no green gate run on the content of the branch
 cx-git.mjs merge <dir> --repo <path> [--pr <n>] [--by user] [--force "<reason>"]   # merges the PR when the definition of done holds and the session mode or the user allows it, then records the merge; exit 2 = it waits (user | check | conflict | merge)

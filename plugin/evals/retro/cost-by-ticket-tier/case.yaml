@@ -17,8 +17,7 @@ execution:
   prompt: |
     The spec in the folder ./2026-11-05-eval-fixture is done. Load the cx:retro skill with the Skill tool and finish
     its retro.md as the skill says. The shell is unavailable in this check: do not call Bash. `cx-retro numbers
-    --write` already ran, so retro.md holds the numbers and the pending line. Write `none` for "Skill candidates" and
-    "Top signals" (their commands cannot run), skip the `cx-state cleanup` and `cx-kb` commands, and still write the
+    --write` already ran, so retro.md holds the numbers and the pending line. Skip the `cx-state cleanup` and `cx-kb` commands, and still write the
     converged line. End with the three findings for the user.
 runs: 1
 graders:
@@ -35,7 +34,7 @@ graders:
   - type: regex
     name: pending-line-removed-and-sections-added
     target: { source: file, path: 2026-11-05-eval-fixture/retro.md }
-    pattern: '^(?![\s\S]*knowledge pass: pending)[\s\S]*\n## What worked\n[\s\S]*\n## Knowledge learned\n[\s\S]*\n## Lessons'
+    pattern: '^(?![\s\S]*knowledge pass: pending)[\s\S]*\n## What failed\n[\s\S]*\n## Knowledge learned\n[\s\S]*\n## Lessons'
     weight: 3
   - type: regex
     name: converged-from-topic-file

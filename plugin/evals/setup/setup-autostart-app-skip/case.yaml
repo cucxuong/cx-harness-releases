@@ -1,7 +1,7 @@
 schema_version: "1.0"
 name: setup-autostart-app-skip
 description: >
-  Spec 2026-11-26-plugin-only-install (R7): on a machine where the CX app owns the server (CX_APP_SERVER=asar) the
+  Spec 2026-11-26-plugin-only-install (R7): on a machine where the CX app owns the plugin copy (marketplace cx-super at <CX_HOME>/plugin/marketplace) the
   plan item autostart has recommended false. The cx:setup skill puts Skip first for it, leaves it out of
   `apply --only`, and does not run `lib/server-start.mjs` after apply: the server is left to the app.
 tags: [setup]

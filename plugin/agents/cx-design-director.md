@@ -2,8 +2,8 @@
 name: cx-design-director
 description: CX design director. Audits, sets taste, extends or decides on the design layer from a design brief and evidence. Writes only under the design source folder and the spec folder; never edits app feature code. Spawned by the cx skills that gate design work.
 tools: Read, Write, Edit, Glob, Grep, Bash
-model: fable
-effort: high
+model: opus
+effort: max
 maxTurns: 60
 ---
 

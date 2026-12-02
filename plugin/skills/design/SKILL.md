@@ -22,7 +22,7 @@ Scripts and agents:
 node "${CLAUDE_PLUGIN_ROOT}/bin/cx-state.mjs" resume <spec-id|dir>      # spec dir, worktree, plan state
 node "${CLAUDE_PLUGIN_ROOT}/bin/cx-project.mjs" current --session "${CLAUDE_SESSION_ID}"   # -> { name, path }
 subagent cx:cx-design-critic    model: opus,  effort: high   (read-only, finding lines or NO FINDINGS)
-subagent cx:cx-design-director  model: fable, effort: high   (modes audit|taste|extend|decide; report STATUS FILES DECISIONS OPEN)
+subagent cx:cx-design-director  model: opus, effort: max   (modes audit|taste|extend|decide; report STATUS FILES DECISIONS OPEN)
 subagent cx:cx-worker           model: opus,  effort: high   (polish fixes only)
 ```
 

@@ -8,7 +8,8 @@ export const DEFAULTS = {
   CX_JEV: 'off',
   CX_NOTIFY: 'desktop',
   CX_USER_LANG: 'vi',
-  CX_MAX_WORKERS: '3',
+  CX_MAX_WORKERS: '1',
+  CX_WORKERS_PER_TOPIC: '2',
   CX_CTX_SOFT: '100000',
   CX_CTX_HARD: '150000',
   CX_CACHE_TTL_MIN: '60',
@@ -19,6 +20,7 @@ export const DEFAULTS = {
   CX_RESERVE: '0',
   CX_AUTOPILOT: 'on',
   CX_ASK_TIMEOUT: '5m',
+  CX_LEARN: 'weekly',
 };
 
 export function parseEnv(text) {

@@ -105,17 +105,8 @@ async function runTick(msg) {
   send({ type: 'result', id: msg.id, result, intents, capacity })
 }
 
-async function noteLaunchFailure(msg) {
-  try {
-    const { append } = await lib('ledger.mjs')
-    append(join(msg.specDir, 'ledger.jsonl'), { type: 'watch.launch_failed', error: String(msg.error ?? '') })
-  } catch {
-  }
-}
-
 function handle(msg) {
   if (msg?.type === 'tick') return runTick(msg)
-  if (msg?.type === 'launch-failed' && typeof msg.specDir === 'string') return noteLaunchFailure(msg)
 }
 
 if (port) port.on('message', (e) => void handle(e.data))

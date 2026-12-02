@@ -10,7 +10,8 @@ import { awayLine, awayState, readMachineAway } from '../lib/away.mjs';
 const MAX = 600;
 const FLOW = {
   L0: 'L0: answer or do it now.',
-  'L1-inline': 'L1-inline: do it now with the todo list, run the test command, then cx-exec log-inline --cmd <c> --exit <n>. No spec folder.',
+  'L1-inline': 'L1-inline: do it now with the todo list. Evidence of its kind: optimize measures before and after, bugfix runs a failing test first. '
+    + 'One cx:cx-reviewer on the diff. Then cx-exec log-inline --cmd <c> --exit <n> [--work <kind> --measure "<m>: <before> -> <after>" | --red-exit <n>]. No spec folder.',
   'L1-plan': 'L1-plan: cx-spec new --level L1 (R0.<m> lines, no interview), then a plan that auto-approves on timeout, then execute.',
   L2: 'L2: spec, then plan, then execute.',
   L3: 'L3: several specs, each spec-plan-execute.',
@@ -20,11 +21,11 @@ const FLOW = {
 const NOWAIT = 'Skip spec approval only if the user said not to wait.';
 
 const INLINE =
-  '[cx intake] Classify, then follow its flow. ' +
-  'L0 question/chat, no change. L1-inline small change at a named place. L1-plan small change, plan first. L2 needs design. ' +
-  'L3 spans projects/repos. spike shape or feasibility unknown. continue = reply to work in progress. ' +
-  'Flows: L0 do it now; L1-inline do it now, todo list, test, cx-exec log-inline; L1-plan cx-spec new --level L1, plan, execute; L2 spec, plan, execute; ' +
-  'L3 several specs; spike prototype in a throwaway worktree, then /cx:spec; continue resume running spec.';
+  '[cx intake] Pick the lightest level. ' +
+  'L0 question/chat. L1-inline known approach at named places, perf and bug fixes too. L1-plan small, place unclear. ' +
+  'L2 only if an open API, data or behaviour choice needs the user. L3 spans repos. spike feasibility unknown. continue = reply to running work. ' +
+  'Flows: L1-inline do it now, evidence of its kind, one cx:cx-reviewer, cx-exec log-inline; L1-plan cx-spec new --level L1; L2 spec, plan, execute; ' +
+  'L3 several specs; spike prototype, then /cx:spec; continue resume running spec.';
 
 export function workInProgress(sessionId) {
   const spec = sessionId && readSession(sessionId)?.spec;

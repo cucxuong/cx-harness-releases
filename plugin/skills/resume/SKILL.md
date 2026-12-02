@@ -18,13 +18,12 @@ Files are the only state. Never rely on earlier chat.
 5. Read ONLY what the next task needs: its ticket file `tickets/<task-id>.md` (requirements and plan) and the files it lists. Do not load the other tickets.
 6. Continue with `next` (a deferred task whose resume condition is met is `next`; `continue` is true while `next` is set). If `next` is null: all tasks are done, blocked or deferred. Say so and list the blocked ones.
    Headless coordinator (`CX_HEADLESS=1`): do not stop while `continue` is true. When it is false with deferred tasks left, write the checkpoint handoff with each deferred reason, run `node "${CLAUDE_PLUGIN_ROOT}/bin/cx-state.mjs" idle <dir>` (appends ledger `exec.idle` for the watchdog), then stop.
-   Every row done: close as in skill `exec` step 1 "every row done": `cx-state converge <dir>`, the spec edit (`- R<n>.<m> changed:` lines in the ticket files, `- D<n> (exec <date>)` decisions in `topic.md`, deltas to `evidence/converge.md`, lint), the area entries in `docs/areas/` and `cx-state converge <dir> --docs`, the final gate, `cx-state converge <dir> --record` with the counts and one evidence text per Acceptance line, then `cx-git finish` and `cx-git merge` with its waits as in skill `exec` (the topic is done at its merge; never `gh pr merge` yourself). Then offer `/cx:retro`.
+   Every row done: close as in skill `exec` step 1 "every row done": `cx-state converge <dir>`, the spec edit (`- R<n>.<m> changed:` lines in the ticket files, `- D<n> (exec <date>)` decisions in `topic.md`, deltas to `evidence/converge.md`, lint), the area entries in `docs/areas/` and `cx-state converge <dir> --docs`, the final gate, `cx-state converge <dir> --record` with the counts and one evidence text per Acceptance line, then `cx-git finish` and `cx-git merge` with its waits as in skill `exec` (the topic is done at its merge; never `gh pr merge` yourself). No retro now: the learning schedule writes it.
 
 ## While working
 - The scripts write each ticket's `status`, never edit it by hand: `cx-exec start` (running), `cx-exec done` (done; it needs the report and writes `evidence/<task>.md` and the ticket's `## Result`), `node "${CLAUDE_PLUGIN_ROOT}/bin/cx-exec.mjs" status <dir> <task-id> <pending|blocked: <reason>|deferred until <ISO time>|skipped|abandoned>` for the rest.
-- Write a checkpoint at each task end, and before context gets large:
+- `cx-exec done` and `cx-state wait` rewrite `handoff.md` from the tickets; write no checkpoint at a task end. Only a question for the user needs one:
   `node "${CLAUDE_PLUGIN_ROOT}/bin/cx-state.mjs" checkpoint <spec-dir> --state "<what is true now>" --next "<next steps>" --open "<questions for user>"`
-  It rewrites `handoff.md` and appends a `checkpoint` ledger event.
 
 ## Rules
 - Before telling the user a PR merged, a branch was pushed, the plugin was synced or a commit is on main, run `node "${CLAUDE_PLUGIN_ROOT}/bin/cx-exec.mjs" claim <pr-merged <n> | pushed <branch> | plugin-synced | commit-on-main <sha>>`; a failed claim is reported as not done.

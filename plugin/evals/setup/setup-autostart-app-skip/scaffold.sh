@@ -13,7 +13,7 @@ printf '%s\n' '{"cx-super":{"source":{"source":"directory","path":"'"$root"'/.ho
 printf '%s\n' 'CX_SERVER_AUTOSTART=off' > .home/.cx-super/env
 printf '%s\n' "process.stderr.write('ERROR: The system was unable to find the specified registry key or value.'); process.exit(1);" > .reg/fake-reg.cjs
 unset CX_SERVER_AUTOSTART
-CX_APP_SERVER=asar HOME="$root/.home" USERPROFILE="$root/.home" CLAUDE_CONFIG_DIR="$root/.home/.claude" CX_HOME="$root/.home/.cx-super" \
+HOME="$root/.home" USERPROFILE="$root/.home" CLAUDE_CONFIG_DIR="$root/.home/.claude" CX_HOME="$root/.home/.cx-super" \
   CX_SETUP_REG="$root/.reg/fake-reg.cjs" CLAUDE_CODE_SESSION_ID= \
   node .cx-plugin/bin/cx-setup.mjs plan --data "$root/.data" > plan.json < /dev/null
 grep -q '"items"' plan.json

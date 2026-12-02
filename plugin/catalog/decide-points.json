@@ -4,7 +4,7 @@
       "L0": "Question or chat; nothing to change",
       "L1-inline": "Small change at one named place; do it now, no plan",
       "L1-plan": "Small change but place unnamed or several places; short plan first",
-      "L2": "Needs a design decision before work starts",
+      "L2": "Needs a design decision the user should approve before work starts",
       "L3": "Change spans several projects or repositories",
       "continue": "Reply to work already in progress",
       "spike": "Shape or feasibility unknown; prototype in a throwaway worktree before a spec"
@@ -51,7 +51,7 @@
         "type": "noul",
         "text": "The request needs a design decision before work starts.",
         "criteria": {
-          "true": "Open choices about structure, API or behaviour remain",
+          "true": "Open choices about API, data shape or behaviour the user should approve remain; how to build a known change is not one",
           "false": "What to do is already clear"
         }
       },

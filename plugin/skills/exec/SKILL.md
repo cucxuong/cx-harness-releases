@@ -1,6 +1,6 @@
 ---
 name: exec
-description: Run the approved plan of a CX spec as coordinator - pick ready tasks, route each to a cx-worker subagent with the tier's model and effort, verify, commit, record evidence, checkpoint. Use when the user runs /cx:exec, after a plan is approved, or when resume says to continue execution.
+description: Run the approved plan of a CX spec as coordinator - pick ready tasks, route each to a cx-worker subagent with the tier's model and effort, verify, commit, record evidence. Use when the user runs /cx:exec, after a plan is approved, or when resume says to continue execution.
 argument-hint: "[spec-id | dir]"
 ---
 
@@ -59,9 +59,8 @@ Runaway workers: when you check on a running worker (after a wait, or a task not
 
 ### 3b. Before waiting
 When workers are running and you have no ready or inline work left:
-1. `cx-state checkpoint <dir> --state "<running tasks>" --next "wait for <task ids>"`.
-2. `cx-state wait <dir> --session "$CLAUDE_CODE_SESSION_ID"`; follow its `next`.
-3. End your turn. Never compact by hand.
+1. `cx-state wait <dir> --session "$CLAUDE_CODE_SESSION_ID"` (it also writes `handoff.md`); follow its `next`.
+2. End your turn. Never compact by hand.
 Never switch your own model during a run (`/model`): the mod logs it as `cache.reset` in the ledger.
 
 ### 4. On a worker's report
@@ -71,9 +70,8 @@ Per task block in the report (`TEST-DISPUTE:` lines: `tester.md`):
 3. Design review: when `## Conventions` has `design-paths`, follow `design.md` in this skill's folder (section "Design review of a task").
 4. `cx-exec verify <dir> <task-id> --report <file>`.
 5. `cx-git commit <dir> <task-id> --repo <path> --files <FILES from the report>` -> short SHA. Error `uncommitted paths not in FILES of <task> nor of another running task: <paths>`: ask the worker (inline: yourself) to add each path to FILES or revert it, then commit again.
-6. `cx-exec done <dir> <task-id> --report <file> --commit <sha> --model <m> --effort <e> --tokens <n>` (tokens from the notification's usage). It writes `evidence/<task-id>.md`, the ticket status `done (<sha>)`, the ticket's `## Result` and the ledger event. Run it for every task, never skip it (its `task.end` event is the only record of tokens and calibration); a batch or an inline task takes other flags (`kinds.md`).
-7. `cx-state checkpoint <dir> --state "<task> done (<sha>); N/M done" --next "<next ready tasks>"`.
-8. In this order:
+6. `cx-exec done <dir> <task-id> --report <file> --commit <sha> --model <m> --effort <e> --tokens <n>` (tokens from the notification's usage). It writes `evidence/<task-id>.md`, the ticket status `done (<sha>)`, the ticket's `## Result`, `handoff.md` and the ledger event. Run it for every task, never skip it (its `task.end` event is the only record of tokens and calibration); a batch or an inline task takes other flags (`kinds.md`). No checkpoint of your own: code writes `handoff.md`.
+7. In this order:
    - keep only the task's digest entry (2 lines) `cx-exec done` appends to `<dir>/digest.md`; drop the report, review and evidence text from your context;
    - last task of a group or plan phase committed: step 4b first (the gate comes before anything else);
    - then `cx-state ctx <dir>` (add `--tokens <n>` when you know it) and follow its `next` (step 3b or step 1, by `suggest`). Never type `/compact`.
@@ -100,7 +98,7 @@ Each entry of `steps` from `cx-spec work <kind>` is a moment the user decides. `
 
 ## Context budget
 - Read only `topic.md`, `handoff.md` and the `cx-state resume` pack; a ticket file only when you must act on that task (`pack` already carries its requirements and plan). Never every ticket; never source files a worker will change: your context carries every task of the run, and the worker reads what it changes.
-- A worker's final report arrives in its completion notification (its transcript and output file are refused): save it to a file, act on it, then keep only its digest entry (step 4.8).
+- A worker's final report arrives in its completion notification (its transcript and output file are refused): save it to a file, act on it, then keep only its digest entry (step 4.7).
 - Old detail (a closed task's evidence, a past decision, an earlier finding): never re-read files or old reports. Run `cx-state recall <dir> <task-id>`, `cx-kb search <text> --limit 3`, or grep this spec's `ledger.jsonl` for the id; each is bounded.
 
 ## No approval needed

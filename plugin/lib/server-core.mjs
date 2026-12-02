@@ -19,6 +19,8 @@ const DROP = new Set(['CX_PLUGIN_ROOT', 'CX_SERVER_PORT', 'CX_SERVER_TOKEN', 'CX
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const homeOf = (env) => resolveRoot(env).root;
 const rootKey = (p) => (process.platform === 'win32' ? resolve(p).toLowerCase() : resolve(p));
+const childHome = (env) => (process.platform === 'win32' ? env.USERPROFILE : env.HOME) || homedir();
+const pinsHome = (env, home) => Boolean(env.CX_HOME) || rootKey(resolveRoot(env, process.platform, childHome(env)).root) !== rootKey(home);
 
 function readJson(file) {
   try {
@@ -47,7 +49,7 @@ export function serverEnv(env, home) {
     if (u.startsWith('CX_SESSION') || DROP.has(u)) continue;
     out[k] = v;
   }
-  out.CX_HOME = home;
+  if (pinsHome(env, home)) out.CX_HOME = home;
   return out;
 }
 
@@ -86,7 +88,6 @@ export function autostartOn(env) {
   const explicit = env.CX_SERVER_AUTOSTART ?? file.CX_SERVER_AUTOSTART;
   if (explicit === 'on') return true;
   if (explicit === 'off') return false;
-  if ((env.CX_APP_SERVER ?? file.CX_APP_SERVER) === 'asar') return false;
   if (appCopy(env)) return false;
   const source = pluginSource(env);
   return source === 'github' || source === 'git';
@@ -176,7 +177,8 @@ export function spawnServer({ env, home, entry, node }) {
   const fd = openSync(join(logs, 'server-start.log'), 'a');
   let child;
   try {
-    child = spawn(node, [entry, '--keep-alive', '--home', home], { detached: true, windowsHide: true, cwd: home, env: serverEnv(env, home), stdio: ['ignore', 'ignore', fd] });
+    const own = serverEnv(env, home);
+    child = spawn(node, [entry, '--keep-alive', ...(own.CX_HOME ? ['--home', home] : [])], { detached: true, windowsHide: true, cwd: home, env: own, stdio: ['ignore', 'ignore', fd] });
   } finally {
     closeSync(fd);
   }

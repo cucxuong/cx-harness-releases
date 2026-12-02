@@ -2,7 +2,7 @@
   "version": 1,
   "defaultBranches": ["main", "master"],
   "egressAllowHosts": ["localhost", "127.0.0.1", "::1", "anthropic.com", "*.anthropic.com"],
-  "egressAllowTools": ["^mcp__claude_ai_Claude_Docs__"],
+  "egressAllowTools": ["^mcp__claude_ai_Claude_Docs__", "^mcp__hearthbot__", "^mcp__claude-code-remote__send_message$"],
   "mcpSendVerbs": ["send", "post", "reply", "forward", "upload", "share", "publish", "tweet", "dm", "invite"],
   "netCommands": "^(?:curl|wget|http|https|xh|invoke-webrequest|invoke-restmethod|iwr|irm|send-mailmessage|scp|rsync|sftp|ftp|nc|ncat|ssh|gh)$",
   "scrubHits": ["customers", "contacts", "privateKey", "knownKey", "keyValue", "email", "phone"],

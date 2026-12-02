@@ -24,6 +24,7 @@ export interface GreenRecord {
   parts: Part[]
   e2e: E2eSet | null
   golden: boolean
+  crashRerun?: string[]
 }
 
 export function runFolder(cwd: string): { root: string; start: string } | null
@@ -38,7 +39,7 @@ export function treeOf(cwd: string): string | null
 
 export function appendGreen(
   repo: string,
-  rec: { commit?: string | null; tree: string; source?: string | null; parts?: Part[]; e2e?: E2eSet | null; golden?: boolean }
+  rec: { commit?: string | null; tree: string; source?: string | null; parts?: Part[]; e2e?: E2eSet | null; golden?: boolean; crashRerun?: string[] }
 ): GreenRecord | null
 
 export function readRecords(repo: string): GreenRecord[]

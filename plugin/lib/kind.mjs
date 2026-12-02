@@ -44,15 +44,16 @@ export function workerKind(task, { level, tierModel, tierEffort, coordModel, coo
 
 export function bandLimit(band, maxWorkers) {
   const b = BANDS.includes(band) ? band : 'green';
-  const max = Math.max(1, Number(maxWorkers) || 3);
+  const max = Math.max(1, Number(maxWorkers) || 2);
   return { band: b, workers: max };
 }
 
-export function maxTier(tier, { hard = false, failedBefore = false, taskKind, signals } = {}) {
+export const ESCALATE_EFFORT = 'max';
+
+export function maxTier(tier, { hard = false, failedBefore = false } = {}) {
   if (tier !== 'max') return { tier };
   if (!(hard || failedBefore)) return { tier: 'max' };
-  const gain = Number(signals?.fable_gain_by_kind?.[taskKind]) > 0;
-  return { tier: 'fable', model: 'fable', effort: gain ? 'xhigh' : 'high' };
+  return { tier: 'max', model: 'opus', effort: ESCALATE_EFFORT };
 }
 
 export function coordinatorFor({ unattended = false, env = {} } = {}) {

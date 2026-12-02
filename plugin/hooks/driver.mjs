@@ -48,8 +48,7 @@ export function ownRunning(events, session, maxMin = OWN_MAX_MIN, now = Date.now
 function contextAsk(tokens, env) {
   const n = Number(tokens);
   if (!Number.isFinite(n)) return '';
-  if (n > Number(env.CX_CTX_HARD)) return ` Context ${n} tokens is above hard limit: run cx-state checkpoint, then compact, before continuing.`;
-  if (n > Number(env.CX_CTX_SOFT)) return ` Context ${n} tokens is above soft limit: run cx-state checkpoint before continuing.`;
+  if (n > Number(env.CX_CTX_HARD)) return ` Context ${n} tokens is above hard limit: handoff.md is current (cx-exec done writes it); end your turn after this step so the session can compact.`;
   return '';
 }
 

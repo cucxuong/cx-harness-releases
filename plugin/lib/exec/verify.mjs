@@ -10,29 +10,44 @@ import { blobHash, isDone, lockedBy, needsTester, redKind, testerRecord } from '
 import { clip, fail, jsonl, latestStartKind, out, read, specDir, ticketOrFail, workDir } from './common.mjs';
 
 const REPORT_KEYS = ['TASK', 'STATUS', 'FILES', 'TESTS', 'EVIDENCE-RED', 'EVIDENCE', 'COVERS', 'REVIEW', 'APPRUN', 'DESIGN', 'NOTES'];
-const KEY_RE = new RegExp(`^(${REPORT_KEYS.join('|')}):[ \\t]*(.*)$`);
+const KEY_RE = new RegExp(`^(?:[-*>]\\s+)?(?:\\*\\*|__|\`)?(${REPORT_KEYS.join('|')})(?:\\*\\*|__|\`)?:(?:\\*\\*|__)?[ \\t]*(.*)$`, 'i');
+const titleCase = (k) => k.split('-').map((w) => w[0] + w.slice(1).toLowerCase()).join('-');
 
-function parseReport(text) {
+function keyOf(line) {
+  const m = KEY_RE.exec(line);
+  if (!m) return null;
+  const key = m[1].toUpperCase();
+  if (m[1] !== key && m[1] !== titleCase(key)) return null;
+  return { key, value: m[2].replace(/^(?:\*\*|__)\s*/, '').trim() };
+}
+
+export function parseReport(text) {
   const blocks = [];
   let cur = null;
   let key = null;
+  let fence = false;
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.replace(/\s+$/, '');
-    if (/^-{3,}$/.test(line)) { cur = null; key = null; continue; }
-    const m = KEY_RE.exec(line);
+    if (/^\s*(```|~~~)/.test(line)) { fence = !fence; continue; }
+    if (!fence && /^-{3,}$/.test(line)) { cur = null; key = null; continue; }
+    const m = fence ? null : keyOf(line);
     if (m) {
-      if (m[1] === 'TASK' || !cur) { cur = { more: {} }; blocks.push(cur); }
-      key = m[1];
-      cur[key] = m[2];
+      if (m.key === 'TASK' || !cur) { cur = { more: {} }; blocks.push(cur); }
+      key = m.key;
+      cur[key] = m.value;
       cur.more[key] = [];
     } else if (cur && key && line.trim()) cur.more[key].push(line);
+  }
+  for (const b of blocks) {
+    if (b.TASK !== undefined) b.TASK = b.TASK.replace(/[`*]/g, '').trim();
+    if (b.STATUS !== undefined) b.STATUS = /^[`*_]*done\b/i.test(b.STATUS) ? 'done' : b.STATUS;
   }
   return blocks;
 }
 
-function parseCmd(s) {
-  const m = /^(.*?)\s*\|\s*exit\s+(-?\d+)\s*$/i.exec(s ?? '');
-  return m ? { command: m[1].trim(), exit: Number(m[2]) } : { command: (s ?? '').trim(), exit: null };
+export function parseCmd(s) {
+  const m = /^`?(.*?)`?\s*(?:\|\s*|[-=]>\s*|\(\s*|,\s*|;\s*)exit(?:\s+code)?\s*[:=]?\s*(-?\d+)\s*\)?\.?$/i.exec(String(s ?? '').trim());
+  return m ? { command: m[1].trim(), exit: Number(m[2]) } : { command: String(s ?? '').trim(), exit: null };
 }
 
 function checkReview(b, reasons) {

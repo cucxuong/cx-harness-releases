@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { basename, join, posix } from 'node:path';
 import { commandKey, contentKey, evidenceConf } from './evidence.mjs';
 import { statusKind } from './progress.mjs';
-import { AREA_INDEX, RECORD_FILE, readRecordFile, recordState, topicIds } from './repoRecord.mjs';
+import { AREA_INDEX, RECORD_FILE, readRecordFile, recordSkip, recordState, topicIds } from './repoRecord.mjs';
 import { retroState } from './retroNumbers.mjs';
 import { coveredLater, gateCover } from './runRecord.mjs';
 import { lockedFiles, needsTester, testerRecord } from './tester.mjs';
@@ -298,7 +298,8 @@ const RECORD_FROM = '2026-11-25';
 const NO_INDEX = `the repository has no ${AREA_INDEX}`;
 
 function recordPoint(dir, fm, branch, ctx) {
-  if (!branch) return na('the topic changes no repository');
+  const skip = recordSkip(dir, branch);
+  if (skip) return na(skip);
   const events = ctx.events.filter((e) => e.type === 'record');
   if (!(String(fm.created ?? '').trim() >= RECORD_FROM) && !events.length) return na('created before the repository record');
   const file = join(dir, 'evidence', RECORD_FILE);
