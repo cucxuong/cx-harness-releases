@@ -37917,7 +37917,7 @@ async function startServer(opts) {
   return { url: ws.url, token: ws.token, stop, shutdown };
 }
 async function main(argv) {
-  const version = true ? "0.22.1" : "0.0.0-dev";
+  const version = true ? "0.22.2" : "0.0.0-dev";
   const cli = parseCli(argv);
   if (cli.kind === "help") return void process.stdout.write(USAGE);
   if (cli.kind === "version") return void process.stdout.write(`${version}

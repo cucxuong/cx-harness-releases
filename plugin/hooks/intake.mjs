@@ -11,7 +11,7 @@ const MAX = 600;
 const FLOW = {
   L0: 'L0: answer or do it now.',
   'L1-inline': 'L1-inline: do it now with the todo list. Evidence of its kind: optimize measures before and after, bugfix runs a failing test first. '
-    + 'One cx:cx-reviewer on the diff. Then cx-exec log-inline --cmd <c> --exit <n> [--work <kind> --measure "<m>: <before> -> <after>" | --red-exit <n>]. No spec folder.',
+    + 'One cx:cx-reviewer on the diff. Then cx-exec log-inline --cmd <c> --exit <n> --work <kind> (optimize: --measure "<m>: <before> -> <after>", bugfix: --red-exit <n>). No spec folder.',
   'L1-plan': 'L1-plan: cx-spec new --level L1 (R0.<m> lines, no interview), then a plan that auto-approves on timeout, then execute.',
   L2: 'L2: spec, then plan, then execute.',
   L3: 'L3: several specs, each spec-plan-execute.',

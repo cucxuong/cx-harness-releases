@@ -18,11 +18,11 @@ function runRecord(dir, id, pid) {
 }
 
 const LOG_INLINE_USAGE = 'cx-exec: usage: log-inline --cmd <command> --exit <n> '
-  + '[--work <kind> --measure "<metric>: <before> -> <after>" | --red-exit <n>] [--review "<text>"] [--decision <id>] [--project w]\n';
+  + '--work <kind> [--measure "<metric>: <before> -> <after>" | --red-exit <n>] [--review "<text>"] [--decision <id>] [--project w]\n';
 const MEASURE_RE = /^(.+?):\s*(-?\d+(?:\.\d+)?)\s*\S*\s*->\s*(-?\d+(?:\.\d+)?)\s*\S*$/;
 
 export function inlineKindEvidence(flags) {
-  if (flags.work === undefined) return { fields: {} };
+  if (flags.work === undefined || flags.work === true) return { error: `--work <kind> is required: one of ${WORK_IDS.join(', ')} (optimize needs --measure, bugfix --red-exit)` };
   const work = workKind(flags.work);
   if (!work) return { error: `unknown --work ${flags.work}: one of ${WORK_IDS.join(', ')}` };
   const fields = { work: work.id };
