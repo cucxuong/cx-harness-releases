@@ -270,27 +270,25 @@ export function applyProposal(wsPath, ref, { repo: repoOpt, runs = 5 } = {}, dep
   const canCommit = isGit && !isWorkspaceTarget(repo, wsPath);
   const dirty = isGit ? git(repo, ['status', '--porcelain', '--', ...files]).out : '';
   if (dirty) return hold(`target files have local changes: ${dirty.split('\n').map((l) => l.slice(3)).join(', ')}`);
-  const existed = isGit ? files.filter((f) => git(repo, ['cat-file', '-e', `HEAD:${f}`]).ok) : files.filter((f) => existsSync(join(repo, f)));
+  const tracked = isGit ? files.filter((f) => git(repo, ['cat-file', '-e', `HEAD:${f}`]).ok) : [];
+  const existed = files.filter((f) => tracked.includes(f) || existsSync(join(repo, f)));
   const created = files.filter((f) => !existed.includes(f));
-  const backup = isGit ? null : new Map(existed.map((f) => [f, readFileSync(join(repo, f))]));
+  const backup = new Map(existed.filter((f) => !tracked.includes(f)).map((f) => [f, readFileSync(join(repo, f))]));
   const bkRoot = isWorkspaceTarget(repo, wsPath) ? rootFor(repo, wsPath) : null;
   const fileBackup = bkRoot ? startBackup(bkRoot, files.map((f) => join(repo, f)), { source: `proposal:${p.id}` }) : null;
   const rollback = () => {
     if (fileBackup) discardBackup(fileBackup);
-    if (backup) {
-      for (const [f, buf] of backup) writeFileSync(join(repo, f), buf);
-    } else {
-      if (existed.length) git(repo, ['checkout', 'HEAD', '--', ...existed]);
-      if (created.length) git(repo, ['reset', '-q', '--', ...created]);
-    }
+    for (const [f, buf] of backup) writeFileSync(join(repo, f), buf);
+    if (tracked.length) git(repo, ['checkout', 'HEAD', '--', ...tracked]);
+    if (isGit && created.length) git(repo, ['reset', '-q', '--', ...created]);
     for (const f of created) rmSync(join(repo, f), { force: true });
   };
 
-  const evaluated = NEEDS_EVAL.has(p.kind);
+  const evaluated = NEEDS_EVAL.has(p.kind) && !(p.kind === 'setting' && isWorkspaceTarget(repo, wsPath));
   let sha = null;
   let backupId = null;
   try {
-    const applied = git(repo, ['apply', '-'], p.diff);
+    const applied = git(repo, [...(isWorkspaceTarget(repo, wsPath) ? ['-c', 'core.autocrlf=false'] : []), 'apply', '-'], p.diff);
     if (!applied.ok) {
       rollback();
       return hold(`git apply failed: ${applied.err}`);

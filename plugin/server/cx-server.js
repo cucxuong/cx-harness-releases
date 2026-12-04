@@ -36536,6 +36536,10 @@ async function runAct(req, deps2) {
 async function runWait(req, deps2) {
   try {
     return await runAct(req, deps2);
+  } catch (e) {
+    if (e instanceof ShownError) throw e;
+    log(`[home] wait ${req.act} failed`, e);
+    throw new ShownError(e instanceof Error ? e.message : String(e));
   } finally {
     deps2.changed?.();
   }
@@ -37983,7 +37987,7 @@ async function startServer(opts) {
   return { url: ws.url, token: ws.token, stop, shutdown };
 }
 async function main(argv) {
-  const version = true ? "0.22.4" : "0.0.0-dev";
+  const version = true ? "0.22.5" : "0.0.0-dev";
   const cli = parseCli(argv);
   if (cli.kind === "help") return void process.stdout.write(USAGE);
   if (cli.kind === "version") return void process.stdout.write(`${version}
