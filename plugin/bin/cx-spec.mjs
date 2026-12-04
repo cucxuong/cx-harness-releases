@@ -326,7 +326,7 @@ function cmdSummary({ pos, flags }) {
 }
 
 function git(cwd, args) {
-  const r = spawnSync('git', args, { cwd, encoding: 'utf8' });
+  const r = spawnSync('git', args, { windowsHide: true, cwd, encoding: 'utf8' });
   if (r.error) fail(`git: ${r.error.message}`);
   return { ok: r.status === 0, out: (r.stdout || '').trim(), err: (r.stderr || r.stdout || '').trim() };
 }

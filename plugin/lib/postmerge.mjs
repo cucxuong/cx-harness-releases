@@ -34,19 +34,19 @@ function recentMerges(workspaces, repo, selfDir, since) {
 }
 
 const gitBranch = (cwd) => {
-  const r = spawnSync('git', ['symbolic-ref', '--short', 'HEAD'], { cwd, encoding: 'utf8' });
+  const r = spawnSync('git', ['symbolic-ref', '--short', 'HEAD'], { windowsHide: true, cwd, encoding: 'utf8' });
   return r.status === 0 ? r.stdout.trim() : '';
 };
 
 const gitBase = (cwd) => {
-  const own = spawnSync('git', ['config', '--get', 'cx.baseBranch'], { cwd, encoding: 'utf8' });
+  const own = spawnSync('git', ['config', '--get', 'cx.baseBranch'], { windowsHide: true, cwd, encoding: 'utf8' });
   if (own.status === 0 && own.stdout.trim()) return own.stdout.trim();
-  const def = spawnSync('git', ['symbolic-ref', '--short', 'refs/remotes/origin/HEAD'], { cwd, encoding: 'utf8' });
+  const def = spawnSync('git', ['symbolic-ref', '--short', 'refs/remotes/origin/HEAD'], { windowsHide: true, cwd, encoding: 'utf8' });
   return def.status === 0 && def.stdout.trim() ? def.stdout.trim().replace(/^origin\//, '') : null;
 };
 
 const gitSync = (cwd, branchName) => {
-  const git = (...args) => spawnSync('git', args, { cwd, encoding: 'utf8' });
+  const git = (...args) => spawnSync('git', args, { windowsHide: true, cwd, encoding: 'utf8' });
   const fetched = git('fetch', '-q', 'origin', branchName);
   if (fetched.status !== 0) return { ok: false, detail: `git fetch origin ${branchName} failed: ${(fetched.stderr || '').trim()}` };
   const pulled = git('merge', '--ff-only', `origin/${branchName}`);
@@ -56,16 +56,16 @@ const gitSync = (cwd, branchName) => {
 };
 
 const gitTreeAt = (cwd, commit, branchName) => {
-  const at = () => spawnSync('git', ['rev-parse', '-q', '--verify', `${commit}^{tree}`], { cwd, encoding: 'utf8' });
+  const at = () => spawnSync('git', ['rev-parse', '-q', '--verify', `${commit}^{tree}`], { windowsHide: true, cwd, encoding: 'utf8' });
   let r = at();
   if (r.status !== 0 && branchName) {
-    spawnSync('git', ['fetch', '-q', 'origin', branchName], { cwd, encoding: 'utf8' });
+    spawnSync('git', ['fetch', '-q', 'origin', branchName], { windowsHide: true, cwd, encoding: 'utf8' });
     r = at();
   }
   return r.status === 0 ? r.stdout.trim() : null;
 };
 
-const gitContains = (cwd, commit, head) => spawnSync('git', ['merge-base', '--is-ancestor', commit, head], { cwd, encoding: 'utf8' }).status === 0;
+const gitContains = (cwd, commit, head) => spawnSync('git', ['merge-base', '--is-ancestor', commit, head], { windowsHide: true, cwd, encoding: 'utf8' }).status === 0;
 
 function gateParts(repo, commands) {
   const folder = runFolder(repo);
@@ -239,7 +239,7 @@ const ghMergeCommit = (pr, repo) => () => {
 export function recordMerge(dir, repo, { merged, pr, rerun = false } = {}) {
   const workspaces = [dirname(dirname(dir)), ...listProjects().map((w) => w.path)].filter(Boolean).map(normPath);
   const run = (command, cwd) => {
-    const r = spawnSync(command, { cwd, shell: true, stdio: ['ignore', 2, 2], timeout: POSTMERGE_TIMEOUT_MS });
+    const r = spawnSync(command, { windowsHide: true, cwd, shell: true, stdio: ['ignore', 2, 2], timeout: POSTMERGE_TIMEOUT_MS });
     return r.status ?? 1;
   };
   const res = postmerge({ dir, repo, run, notify: sendNotice, workspaces, merged, pr, rerun, mergeCommit: ghMergeCommit(pr, repo) });

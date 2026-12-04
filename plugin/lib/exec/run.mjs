@@ -176,7 +176,7 @@ function spawnTo(command, cwd, env, log) {
       mkdirSync(dirname(log), { recursive: true });
       fd = openSync(log, 'w');
     }
-    return spawnSync(command, { cwd, shell: true, stdio: fd === null ? 'inherit' : ['inherit', fd, fd], env });
+    return spawnSync(command, { windowsHide: true, cwd, shell: true, stdio: fd === null ? 'inherit' : ['inherit', fd, fd], env });
   } finally {
     if (fd !== null) closeSync(fd);
   }

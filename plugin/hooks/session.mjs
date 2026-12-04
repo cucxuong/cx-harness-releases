@@ -35,7 +35,7 @@ export function refreshMirror(input) {
     if (plan.copied + plan.removed === 0) return;
     const timeout = Number(process.env.CX_MIRROR_TIMEOUT_MS) || 2000;
     const cli = fileURLToPath(new URL('../bin/cx-spec.mjs', import.meta.url));
-    const r = spawnSync(process.execPath, [cli, 'mirror', '--project', ws.name, '--folder', project], { timeout, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    const r = spawnSync(process.execPath, [cli, 'mirror', '--project', ws.name, '--folder', project], { windowsHide: true, timeout, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
     if (r.error?.code === 'ETIMEDOUT') process.stderr.write(`[cx] spec mirror skipped: over ${timeout} ms\n`);
     else if (r.status !== 0) process.stderr.write(`[cx] spec mirror failed: ${(r.stderr || '').trim()}\n`);
   } catch (err) {

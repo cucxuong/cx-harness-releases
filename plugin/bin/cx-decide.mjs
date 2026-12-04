@@ -126,7 +126,7 @@ export function buildTriageInput({ spec, task, range, repo }) {
   if (!existsSync(dir)) throw new CliError(2, `repo not found: ${dir}`);
   let out;
   try {
-    out = execFileSync('git', ['-C', dir, 'diff', '--name-only', range], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    out = execFileSync('git', ['-C', dir, 'diff', '--name-only', range], { windowsHide: true, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
   } catch (e) {
     throw new CliError(2, `range unreadable: ${range} in ${dir} (${String(e.stderr || e.message).trim().split('\n')[0]})`);
   }

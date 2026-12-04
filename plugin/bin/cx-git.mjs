@@ -48,12 +48,12 @@ function fail(msg) {
 }
 
 function git(cwd, args, input) {
-  const r = spawnSync('git', args, { cwd, encoding: 'utf8', input });
+  const r = spawnSync('git', args, { windowsHide: true, cwd, encoding: 'utf8', input });
   if (r.error) fail(`git: ${r.error.message}`);
   if (r.status !== 0) fail(`git ${args[0]} failed: ${(r.stderr || r.stdout).trim()}`);
   return r.stdout.trim();
 }
-const gitOk = (cwd, args) => spawnSync('git', args, { cwd, encoding: 'utf8' }).status === 0;
+const gitOk = (cwd, args) => spawnSync('git', args, { windowsHide: true, cwd, encoding: 'utf8' }).status === 0;
 
 function readSpec(specDir) {
   if (!isTopicDir(specDir)) fail(`missing ${topicFile(specDir)}`);
@@ -68,7 +68,7 @@ function repoOf(flags) {
 }
 
 function keptBranch(repo) {
-  const r = spawnSync('git', ['symbolic-ref', '-q', '--short', 'HEAD'], { cwd: repo, encoding: 'utf8' });
+  const r = spawnSync('git', ['symbolic-ref', '-q', '--short', 'HEAD'], { windowsHide: true, cwd: repo, encoding: 'utf8' });
   const name = r.status === 0 ? r.stdout.trim() : '';
   if (!name) fail('start --keep-branch: HEAD is detached, there is no current branch to keep');
   const base = defaultBranch(repo);
@@ -132,7 +132,7 @@ function runningFiles(specDir, taskId) {
 function checkStrays(cwd, specDir, taskId, files) {
   const mine = new Set(files.map((f) => f.replace(/\\/g, '/')));
   const others = runningFiles(specDir, taskId);
-  const r = spawnSync('git', ['status', '--porcelain', '-z', '--untracked-files=all', '--no-renames'], { cwd, encoding: 'utf8' });
+  const r = spawnSync('git', ['status', '--porcelain', '-z', '--untracked-files=all', '--no-renames'], { windowsHide: true, cwd, encoding: 'utf8' });
   if (r.error || r.status !== 0) fail(`git status failed: ${r.error ? r.error.message : (r.stderr || r.stdout).trim()}`);
   const covers = (set, p) => {
     for (const e of set) {
@@ -191,9 +191,9 @@ function commit(specDir, flags, pos) {
 }
 
 function defaultBranch(repo) {
-  const own = spawnSync('git', ['config', '--get', 'cx.baseBranch'], { cwd: repo, encoding: 'utf8' });
+  const own = spawnSync('git', ['config', '--get', 'cx.baseBranch'], { windowsHide: true, cwd: repo, encoding: 'utf8' });
   if (own.status === 0 && own.stdout.trim()) return own.stdout.trim();
-  const r = spawnSync('git', ['symbolic-ref', '--short', 'refs/remotes/origin/HEAD'], { cwd: repo, encoding: 'utf8' });
+  const r = spawnSync('git', ['symbolic-ref', '--short', 'refs/remotes/origin/HEAD'], { windowsHide: true, cwd: repo, encoding: 'utf8' });
   if (r.status === 0 && r.stdout.trim()) return r.stdout.trim().replace(/^origin\//, '');
   for (const b of ['main', 'master']) {
     if (gitOk(repo, ['rev-parse', '--verify', '-q', `refs/remotes/origin/${b}`])) return b;
@@ -247,7 +247,7 @@ function changedTextFiles(repo, cwd) {
   if (!existsSync(join(cwd, 'plugin', 'evals'))) return { files: [], base: null };
   const base = defaultBranch(repo);
   for (const ref of [`origin/${base}`, base]) {
-    const r = spawnSync('git', ['diff', '--name-only', `${ref}...HEAD`], { cwd, encoding: 'utf8' });
+    const r = spawnSync('git', ['diff', '--name-only', `${ref}...HEAD`], { windowsHide: true, cwd, encoding: 'utf8' });
     if (r.status === 0) return { files: r.stdout.split(/\r?\n/).map((f) => f.trim()).filter((f) => TEXT_FILE.test(f)), base: null };
   }
   return { files: [], base };
@@ -312,7 +312,7 @@ function finish(specDir, flags) {
 const MERGE_POINTS = ['topic.tickets', 'topic.gate', 'topic.acceptance', 'topic.converged', 'topic.record', 'topic.kind', 'topic.human'];
 const readLedger = (file) => { try { return readFileSync(file, 'utf8').split('\n').flatMap((l) => { try { return [JSON.parse(l)]; } catch { return []; } }); } catch { return []; } };
 const short = (sha) => String(sha ?? '').slice(0, 8) || 'unknown';
-const gitTry = (cwd, args) => { const r = spawnSync('git', args, { cwd, encoding: 'utf8' }); return r.status === 0 ? r.stdout.trim() : null; };
+const gitTry = (cwd, args) => { const r = spawnSync('git', args, { windowsHide: true, cwd, encoding: 'utf8' }); return r.status === 0 ? r.stdout.trim() : null; };
 
 function prView(pr, cwd) {
   const raw = runGh(['pr', 'view', String(pr), '--json', 'state,url,headRefOid,headRefName,baseRefName,mergeable,statusCheckRollup,mergeCommit'], cwd);
@@ -432,7 +432,7 @@ function merge(specDir, flags) {
   }
   const base = `origin/${view.baseRefName}`;
   if (gitTry(cwd, ['fetch', '-q', 'origin', view.baseRefName]) === null) fail(`merge: git fetch origin ${view.baseRefName} failed, so it is unknown whether the branch is behind its base`);
-  const behind = spawnSync('git', ['merge-base', '--is-ancestor', base, 'HEAD'], { cwd, encoding: 'utf8' }).status !== 0;
+  const behind = spawnSync('git', ['merge-base', '--is-ancestor', base, 'HEAD'], { windowsHide: true, cwd, encoding: 'utf8' }).status !== 0;
   if (behind && reason !== null) missing.push({ id: 'merge.base', note: `the branch is behind ${base}` });
   if (missing.length && reason === null) {
     out({ ok: false, merged: false, pr: Number(pr), missing: missing.map((p) => p.id), next: mergeRefusedNext(missing.map((p) => p.id)) });

@@ -23270,7 +23270,7 @@ Do not edit files here. Edits are lost on the next refresh (\`cx-spec mirror\`).
 var mirrorStats = { excludeCalls: 0 };
 function excludeCx(project) {
   mirrorStats.excludeCalls++;
-  const r = (0, import_node_child_process24.spawnSync)("git", ["rev-parse", "--git-common-dir"], { cwd: project, encoding: "utf8" });
+  const r = (0, import_node_child_process24.spawnSync)("git", ["rev-parse", "--git-common-dir"], { windowsHide: true, cwd: project, encoding: "utf8" });
   if (r.status !== 0 || !r.stdout.trim()) return false;
   const file2 = (0, import_node_path92.join)((0, import_node_path92.resolve)(project, r.stdout.trim()), "info", "exclude");
   const text2 = (0, import_node_fs76.existsSync)(file2) ? (0, import_node_fs76.readFileSync)(file2, "utf8") : "";
@@ -37046,7 +37046,7 @@ var utilityFork = (up) => (workerPath, args, env) => {
   };
 };
 var nodeFork = (workerPath, args, env) => {
-  const c = (0, import_node_child_process37.fork)(workerPath, args, { env: childEnv("cx", env), stdio: ["ignore", "inherit", "inherit", "ipc"] });
+  const c = (0, import_node_child_process37.fork)(workerPath, args, { env: childEnv("cx", env), stdio: ["ignore", "inherit", "inherit", "ipc"], windowsHide: true });
   let exited = false;
   return {
     send: (m) => {
@@ -37917,7 +37917,7 @@ async function startServer(opts) {
   return { url: ws.url, token: ws.token, stop, shutdown };
 }
 async function main(argv) {
-  const version = true ? "0.22.2" : "0.0.0-dev";
+  const version = true ? "0.22.3" : "0.0.0-dev";
   const cli = parseCli(argv);
   if (cli.kind === "help") return void process.stdout.write(USAGE);
   if (cli.kind === "version") return void process.stdout.write(`${version}

@@ -51,7 +51,7 @@ export function cmdGate({ pos, flags }) {
     const row = ticketOrFail(dir, id);
     const sha = /^done \(([0-9a-f]{4,40})\)$/i.exec(row.status)?.[1];
     if (!sha) fail(`task ${id} has no done commit (status: ${row.status})`);
-    const r = spawnSync('git', ['diff-tree', '-z', '--no-commit-id', '--name-only', '-r', '--root', sha], { cwd: setup.cwd, encoding: 'utf8' });
+    const r = spawnSync('git', ['diff-tree', '-z', '--no-commit-id', '--name-only', '-r', '--root', sha], { windowsHide: true, cwd: setup.cwd, encoding: 'utf8' });
     if (r.status !== 0) fail(`git diff-tree ${sha} (${id}): ${r.stderr.trim()}`);
     taskFiles.set(id, r.stdout.split('\0').filter(Boolean));
   }

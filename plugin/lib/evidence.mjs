@@ -90,7 +90,7 @@ export function commandKey(s) {
 }
 
 export function contentKey(cwd, command) {
-  const git = (args, env) => spawnSync('git', args, { cwd, env, encoding: 'utf8' });
+  const git = (args, env) => spawnSync('git', args, { windowsHide: true, cwd, env, encoding: 'utf8' });
   const p = git(['rev-parse', '--git-path', 'index']);
   if (p.status !== 0) return null;
   const index = resolve(cwd, p.stdout.trim());

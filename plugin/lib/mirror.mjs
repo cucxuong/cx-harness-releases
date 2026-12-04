@@ -39,7 +39,7 @@ Do not edit files here. Edits are lost on the next refresh (\`cx-spec mirror\`).
 export const mirrorStats = { excludeCalls: 0 };
 function excludeCx(project) {
   mirrorStats.excludeCalls++;
-  const r = spawnSync('git', ['rev-parse', '--git-common-dir'], { cwd: project, encoding: 'utf8' });
+  const r = spawnSync('git', ['rev-parse', '--git-common-dir'], { windowsHide: true, cwd: project, encoding: 'utf8' });
   if (r.status !== 0 || !r.stdout.trim()) return false;
   const file = join(resolve(project, r.stdout.trim()), 'info', 'exclude');
   const text = existsSync(file) ? readFileSync(file, 'utf8') : '';
