@@ -4808,7 +4808,7 @@ __export(main_exports, {
   startServer: () => startServer
 });
 module.exports = __toCommonJS(main_exports);
-var import_node_path146 = require("node:path");
+var import_node_path147 = require("node:path");
 var import_claude_agent_sdk7 = require("./agent-sdk.cjs");
 
 // shared/ipc/commands.ts
@@ -7602,6 +7602,7 @@ async function workspaceRows(run4, profiles, env = process.env) {
       kind: kind2,
       profile: resolveProfile(w.path, profiles),
       specCount: specDirs(w.path).length,
+      folders: readFolders(w.path).map((f) => ({ name: f.name, path: f.path, missing: !f.path || !(0, import_node_fs14.existsSync)(f.path) })),
       about: readAbout(w.path),
       remoteControlDefault: kind2 === "home" && rc[w.name] === true
     };
@@ -9885,6 +9886,21 @@ var tailOf = (file2) => {
     return null;
   }
 };
+var DERIVED_SUBPROCESS = /"type"\s*:\s*"derived-from"[^\n]*"via"\s*:\s*"subprocess"/;
+var DERIVED_HEAD_BYTES = 8 * 1024;
+function readSubprocess(file2) {
+  let fd;
+  try {
+    fd = (0, import_node_fs22.openSync)(file2, "r");
+    const buf = Buffer.alloc(DERIVED_HEAD_BYTES);
+    const n = (0, import_node_fs22.readSync)(fd, buf, 0, DERIVED_HEAD_BYTES, 0);
+    return DERIVED_SUBPROCESS.test(buf.toString("utf8", 0, n));
+  } catch {
+    return false;
+  } finally {
+    if (fd !== void 0) (0, import_node_fs22.closeSync)(fd);
+  }
+}
 function readEntrypoint(file2, pre) {
   let fd;
   try {
@@ -9938,6 +9954,7 @@ function toEntry(info, file2, mtime, size) {
     firstPrompt: info.firstPrompt ?? "",
     cwd: info.cwd ?? "",
     hidden: readNoise(file2, tail2),
+    subprocess: readSubprocess(file2),
     customTitle: info.customTitle,
     gitBranch: info.gitBranch,
     createdAt: info.createdAt,
@@ -9994,6 +10011,10 @@ async function indexProfile(p, env, sdk) {
       next[f.file] = hit.profile === p.id ? hit : { ...hit, profile: p.id };
       if (!hit.skip && hit.hidden === void 0) {
         next[f.file] = { ...next[f.file], hidden: readNoise(f.file) };
+        backfilled = true;
+      }
+      if (!hit.skip && hit.subprocess === void 0) {
+        next[f.file] = { ...next[f.file], subprocess: readSubprocess(f.file) };
         backfilled = true;
       }
       if (!hit.skip && hit.entrypoint === void 0) {
@@ -21895,7 +21916,8 @@ function scopeRaw(c, scope) {
       activity: activityOf([...sessions.map((s) => c.mtimes.get(s.id) ?? 0), ...inline.map((x) => Date.parse(x.at))], c.now)
     },
     events: c.events,
-    inline
+    inline,
+    ...c.merged && { merged: c.merged.filter(keep2) }
   };
 }
 
@@ -22810,6 +22832,11 @@ function registerPermissionModeHandlers(registry, deps2) {
 var import_node_fs75 = require("node:fs");
 var import_node_path91 = require("node:path");
 
+// server/index/internal.ts
+var SCRATCH_CWD = /[\\/]scratchpad(?:[\\/]|$)/i;
+var isInternalCwd = (cwd) => SCRATCH_CWD.test(cwd);
+var isInternalEntry = (e) => e.subprocess === true || isInternalCwd(e.cwd);
+
 // server/fs/specsRoot.ts
 var import_promises3 = require("node:fs/promises");
 var import_node_path90 = require("node:path");
@@ -23094,6 +23121,7 @@ function sessionTrees(entries2, live, env = process.env, workspaces2, fs = {}) {
       ...e.profileMismatch ? { profileMismatch: true } : {},
       running: isRunning,
       ...e.hidden ? { hidden: true } : {},
+      ...isInternalEntry(e) ? { internal: true } : {},
       ...flag?.pinned ? { pinned: true } : {},
       ...flag?.archived || cda?.archived ? { archived: true } : {},
       ...flag?.closed && !isRunning ? { closed: true } : {},
@@ -30161,7 +30189,6 @@ var vi_default = {
   "r.todo": "Vi\u1EC7c c\u1EA7n l\xE0m",
   "r.todo.progress": "{done}/{total} xong",
   "r.tool.jump": "Xem trong side pane",
-  "r.wt.reopen": "m\u1EDF l\u1EA1i",
   "r.copy": "Sao ch\xE9p",
   "r.stopt.subagents": "Sub-agent",
   "r.stopt.archive": "L\u01B0u tr\u1EEF",
@@ -30176,10 +30203,10 @@ var vi_default = {
   "r.pane.breakdown": "Ph\xE2n t\xEDch",
   "r.sidebar.today": "H\xF4m nay",
   "r.time.now": "v\u1EEBa xong",
-  "r.time.min": "{n}p tr\u01B0\u1EDBc",
+  "r.time.min": "{n} ph\xFAt",
   "r.sidebar.kids": "{n} con",
   "r.sidebar.error": "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c d\u1EEF li\u1EC7u cx",
-  "r.sidebar.workspace": "D\u1EF1 \xE1n",
+  "r.sidebar.workspace": "Project",
   "r.kind.home": "C\xE1 nh\xE2n",
   "r.kind.work": "C\xF4ng vi\u1EC7c",
   "r.sidebar.empty": "Kh\xF4ng c\xF3 session",
@@ -30282,7 +30309,7 @@ var vi_default = {
   "r.perm.noRule": "Kh\xF4ng c\xF3 quy t\u1EAFc cho y\xEAu c\u1EA7u n\xE0y",
   "ns.title": "Phi\xEAn m\u1EDBi",
   "ns.project": "Th\u01B0 m\u1EE5c",
-  "ns.project.workspace": "Th\u01B0 m\u1EE5c c\u1EE7a d\u1EF1 \xE1n",
+  "ns.project.workspace": "Th\u01B0 m\u1EE5c c\u1EE7a project",
   "ns.project.recent": "G\u1EA7n \u0111\xE2y, ngo\xE0i project",
   "ns.project.of": "Th\u01B0 m\u1EE5c c\u1EE7a {project}",
   "ns.project.choose": "Duy\u1EC7t...",
@@ -30460,8 +30487,8 @@ var vi_default = {
   "shell.resume.confirm": "Phi\xEAn n\xE0y c\xF3 v\u1EBB \u0111ang ch\u1EA1y \u1EDF c\u1EEDa s\u1ED5 kh\xE1c. V\u1EABn ti\u1EBFp t\u1EE5c \u1EDF \u0111\xE2y?",
   "shell.detail.diff": "Thay \u0111\u1ED5i",
   "shell.new": "Phi\xEAn m\u1EDBi",
-  "ns.noProjects": "Ch\u01B0a c\xF3 th\u01B0 m\u1EE5c n\xE0o. T\u1EA1o m\u1ED9t d\u1EF1 \xE1n v\xE0 th\xEAm th\u01B0 m\u1EE5c, r\u1ED3i b\u1EAFt \u0111\u1EA7u phi\xEAn.",
-  "ns.noProjects.cta": "Thi\u1EBFt l\u1EADp d\u1EF1 \xE1n",
+  "ns.noProjects": "Ch\u01B0a c\xF3 th\u01B0 m\u1EE5c n\xE0o. T\u1EA1o m\u1ED9t project v\xE0 th\xEAm th\u01B0 m\u1EE5c, r\u1ED3i b\u1EAFt \u0111\u1EA7u phi\xEAn.",
+  "ns.noProjects.cta": "Thi\u1EBFt l\u1EADp project",
   "ns.archive.title": "L\u01B0u tr\u1EEF phi\xEAn n\xE0y?",
   "ns.archive.body": "\u201C{name}\u201D s\u1EBD r\u1EDDi kh\u1ECFi danh s\xE1ch. B\u1EA3n ghi v\u1EABn n\u1EB1m tr\xEAn \u0111\u0129a; B\u1ECF l\u01B0u tr\u1EEF \u1EDF T\u1EA5t c\u1EA3 phi\xEAn \u0111\u01B0a phi\xEAn v\u1EC1.",
   "ns.archive.running": "L\u01B0\u1EE3t \u0111ang ch\u1EA1y s\u1EBD d\u1EEBng.",
@@ -30693,7 +30720,7 @@ var vi_default = {
   "data.move.busy": "\u0110ang sao ch\xE9p v\xE0 ki\u1EC3m tra...",
   "data.move.done": "\u0110\xE3 chuy\u1EC3n d\u1EEF li\u1EC7u. \u0110ang kh\u1EDFi \u0111\u1ED9ng l\u1EA1i...",
   "data.layout": "Workspace theo b\u1ED1 c\u1EE5c c\u0169: {names}",
-  "data.layout.hint": "Ch\xFAng \u0111\u01B0\u1EE3c chuy\u1EC3n v\xE0o th\u01B0 m\u1EE5c d\u1EEF li\u1EC7u th\xE0nh d\u1EF1 \xE1n. C\xF3 sao l\u01B0u tr\u01B0\u1EDBc.",
+  "data.layout.hint": "Ch\xFAng \u0111\u01B0\u1EE3c chuy\u1EC3n v\xE0o th\u01B0 m\u1EE5c d\u1EEF li\u1EC7u th\xE0nh project. C\xF3 sao l\u01B0u tr\u01B0\u1EDBc.",
   "data.layout.go": "Chuy\u1EC3n v\xE0o",
   "data.layout.left": "\u0110\xE3 chuy\u1EC3n. Ch\u01B0a x\xF3a \u0111\u01B0\u1EE3c th\u01B0 m\u1EE5c c\u0169, b\u1EA1n t\u1EF1 x\xF3a: {paths}",
   "data.error": "Th\u1EA5t b\u1EA1i: {message}",
@@ -30708,7 +30735,7 @@ var vi_default = {
   "profiles.folderHint": "\u0110\u1EC3 tr\u1ED1ng \u0111\u1EC3 d\xF9ng ~/.claude-<t\xEAn>.",
   "profiles.title": "T\xE0i kho\u1EA3n",
   "profiles.add": "Th\xEAm t\xE0i kho\u1EA3n",
-  "profiles.mismatch": "Transcript n\u1EB1m trong t\xE0i kho\u1EA3n kh\xE1c v\u1EDBi d\u1EF1 \xE1n",
+  "profiles.mismatch": "Transcript n\u1EB1m trong t\xE0i kho\u1EA3n kh\xE1c v\u1EDBi project",
   "profiles.name": "T\xEAn",
   "profiles.signIn": "\u0110\u0103ng nh\u1EADp",
   "profiles.folder": "Th\u01B0 m\u1EE5c c\u1EA5u h\xECnh",
@@ -30720,7 +30747,7 @@ var vi_default = {
   "profiles.remove": "X\xF3a",
   "profiles.removeYes": "X\xF3a t\xE0i kho\u1EA3n",
   "profiles.removeConfirm": 'X\xF3a t\xE0i kho\u1EA3n "{name}"? Th\u01B0 m\u1EE5c {folder} \u0111\u01B0\u1EE3c gi\u1EEF nguy\xEAn.',
-  "profiles.removeBound": "Kh\xF4ng th\u1EC3 x\xF3a: d\u1EF1 \xE1n \u0111ang d\xF9ng t\xE0i kho\u1EA3n n\xE0y ({workspaces}).",
+  "profiles.removeBound": "Kh\xF4ng th\u1EC3 x\xF3a: project \u0111ang d\xF9ng t\xE0i kho\u1EA3n n\xE0y ({workspaces}).",
   "profiles.removeLive": "Kh\xF4ng th\u1EC3 x\xF3a: \u0111ang c\xF3 phi\xEAn ch\u1EA1y b\u1EB1ng t\xE0i kho\u1EA3n n\xE0y.",
   "profiles.signInBtn": "\u0110\u0103ng nh\u1EADp",
   "profiles.signedIn": "\u0110\xE3 \u0111\u0103ng nh\u1EADp",
@@ -30730,7 +30757,7 @@ var vi_default = {
   "profiles.unknown": "Ch\u01B0a ki\u1EC3m tra \u0111\u0103ng nh\u1EADp",
   "profiles.folderMissing": "thi\u1EBFu th\u01B0 m\u1EE5c",
   "profiles.consoleOpen": "c\u1EEDa s\u1ED5 \u0111\u0103ng nh\u1EADp \u0111ang m\u1EDF",
-  "profiles.workspaces": "D\u1EF1 \xE1n",
+  "profiles.workspaces": "Project",
   "profiles.noWorkspaces": "kh\xF4ng c\xF3",
   "profiles.error": "Th\u1EA5t b\u1EA1i: {message}",
   "profiles.plugin": "Plugin cx",
@@ -30824,6 +30851,7 @@ var vi_default = {
   "hb.ask.busy": "\u0110ang g\u1EEDi",
   "hb.need": "C\u1EA7n b\u1EA1n",
   "hb.need.empty": "Kh\xF4ng phi\xEAn n\xE0o \u0111ang ch\u1EDD b\u1EA1n.",
+  "hb.need.review": "Ch\u1EDD duy\u1EC7t",
   "hb.need.perm": "Xin ph\xE9p ch\u1EA1y l\u1EC7nh",
   "hb.need.ask": "H\u1ECFi b\u1EA1n",
   "hb.need.plan": "Xin duy\u1EC7t plan",
@@ -31097,7 +31125,7 @@ var vi_default = {
   "r.sidebar.earlier": "Tr\u01B0\u1EDBc \u0111\xF3",
   "r.sidebar.grp.needs": "C\u1EA7n b\u1EA1n",
   "r.sidebar.grp.running": "\u0110ang ch\u1EA1y",
-  "r.sidebar.grp.idle": "R\u1EA3nh",
+  "r.sidebar.grp.idle": "Y\xEAn",
   "r.sidebar.grp.archived": "\u0110\xE3 l\u01B0u tr\u1EEF",
   "r.sidebar.menu.more": "Thao t\xE1c session",
   "r.sidebar.menu.pin": "Ghim",
@@ -31154,7 +31182,7 @@ var vi_default = {
   "palette.group.sessions": "Phi\xEAn",
   "palette.group.commands": "L\u1EC7nh",
   "palette.group.specs": "\u0110\u1EB7c t\u1EA3",
-  "palette.cmd.switchWorkspace": "Chuy\u1EC3n sang d\u1EF1 \xE1n {name}",
+  "palette.cmd.switchWorkspace": "Chuy\u1EC3n sang project {name}",
   "palette.cmd.newSession": "Phi\xEAn m\u1EDBi",
   "palette.cmd.toggleSidebar": "B\u1EADt/t\u1EAFt thanh b\xEAn",
   "palette.cmd.settings": "M\u1EDF c\xE0i \u0111\u1EB7t",
@@ -31198,13 +31226,13 @@ var vi_default = {
   "settings.chatTextSize.m": "M\u1EB7c \u0111\u1ECBnh",
   "settings.chatTextSize.l": "L\u1EDBn",
   "settings.chatTextSize.xl": "R\u1EA5t l\u1EDBn",
-  "settings.workspaces": "D\u1EF1 \xE1n",
-  "settings.workspaces.soon": "C\xE0i \u0111\u1EB7t d\u1EF1 \xE1n s\u1EBD hi\u1EC7n \u1EDF \u0111\xE2y.",
+  "settings.workspaces": "Project",
+  "settings.workspaces.soon": "C\xE0i \u0111\u1EB7t project s\u1EBD hi\u1EC7n \u1EDF \u0111\xE2y.",
   "settings.back": "Quay l\u1EA1i",
   "sidebar.settings.tip": "C\xE0i \u0111\u1EB7t (Ctrl+,)",
   "sidebar.search": "T\xECm ki\u1EBFm",
   "sidebar.actions": "Thao t\xE1c thanh b\xEAn",
-  "palette.cmd.addWorkspace": "Th\xEAm d\u1EF1 \xE1n",
+  "palette.cmd.addWorkspace": "Th\xEAm project",
   "palette.cmd.addProject": "Th\xEAm th\u01B0 m\u1EE5c",
   "r.stopt.close": "\u0110\xF3ng phi\xEAn",
   "keys.title": "Ph\xEDm t\u1EAFt",
@@ -31226,24 +31254,24 @@ var vi_default = {
   "keys.group.general": "Chung",
   "keys.group.session": "Phi\xEAn",
   "keys.group.pane": "Pane",
-  "aw.title": "Th\xEAm d\u1EF1 \xE1n",
+  "aw.title": "Th\xEAm project",
   "aw.name": "T\xEAn",
   "aw.name.help": "Ch\u1EEF, s\u1ED1, d\u1EA5u ch\u1EA5m, g\u1EA1ch ngang ho\u1EB7c g\u1EA1ch d\u01B0\u1EDBi; kh\xF4ng c\xF3 d\u1EA5u c\xE1ch.",
   "aw.folder.browse": "Ch\u1ECDn...",
   "aw.folder.none": "Ch\u01B0a ch\u1ECDn th\u01B0 m\u1EE5c",
   "aw.kind": "Lo\u1EA1i",
   "aw.account": "T\xE0i kho\u1EA3n",
-  "aw.create": "Th\xEAm d\u1EF1 \xE1n",
+  "aw.create": "Th\xEAm project",
   "aw.err.name": "Nh\u1EADp t\xEAn g\u1ED3m ch\u1EEF, s\u1ED1, d\u1EA5u ch\u1EA5m, g\u1EA1ch ngang ho\u1EB7c g\u1EA1ch d\u01B0\u1EDBi, kh\xF4ng c\xF3 d\u1EA5u c\xE1ch.",
   "aw.err.folder": "H\xE3y ch\u1ECDn m\u1ED9t th\u01B0 m\u1EE5c.",
-  "aw.err.script": "Ch\u01B0a th\xEAm \u0111\u01B0\u1EE3c d\u1EF1 \xE1n: {message}",
-  "aw.err.failed": "Ch\u01B0a th\xEAm \u0111\u01B0\u1EE3c d\u1EF1 \xE1n.",
+  "aw.err.script": "Ch\u01B0a th\xEAm \u0111\u01B0\u1EE3c project: {message}",
+  "aw.err.failed": "Ch\u01B0a th\xEAm \u0111\u01B0\u1EE3c project.",
   "aw.err.cxws": "cx-project b\u1ECB l\u1ED7i ({detail})",
-  "ap.title": "Th\xEAm th\u01B0 m\u1EE5c v\xE0o d\u1EF1 \xE1n",
-  "ap.workspace": "D\u1EF1 \xE1n \u0111\xEDch",
+  "ap.title": "Th\xEAm th\u01B0 m\u1EE5c v\xE0o project",
+  "ap.workspace": "Project \u0111\xEDch",
   "ap.folder": "Th\u01B0 m\u1EE5c",
   "ap.create": "Th\xEAm th\u01B0 m\u1EE5c",
-  "ap.err.workspace": "H\xE3y ch\u1ECDn m\u1ED9t d\u1EF1 \xE1n.",
+  "ap.err.workspace": "H\xE3y ch\u1ECDn m\u1ED9t project.",
   "ap.err.script": "Ch\u01B0a th\xEAm \u0111\u01B0\u1EE3c th\u01B0 m\u1EE5c: {message}",
   "ap.err.failed": "Ch\u01B0a th\xEAm \u0111\u01B0\u1EE3c th\u01B0 m\u1EE5c.",
   "sidebar.ws.newSession": "Phi\xEAn m\u1EDBi trong {name}",
@@ -31283,15 +31311,15 @@ var vi_default = {
   "accounts.plan": "G\xF3i",
   "accounts.maxWorkers": "S\u1ED1 worker t\u1ED1i \u0111a",
   "accounts.maxWorkers.default": "m\u1EB7c \u0111\u1ECBnh",
-  "wsm.add": "Th\xEAm d\u1EF1 \xE1n",
+  "wsm.add": "Th\xEAm project",
   "wsm.addProject": "Th\xEAm th\u01B0 m\u1EE5c",
   "wsm.path": "Th\u01B0 m\u1EE5c",
   "wsm.specs": "S\u1ED1 topic",
-  "wsm.empty": "Ch\u01B0a c\xF3 d\u1EF1 \xE1n n\xE0o.",
-  "wsm.remove": "G\u1EE1 d\u1EF1 \xE1n",
+  "wsm.empty": "Ch\u01B0a c\xF3 project n\xE0o.",
+  "wsm.remove": "G\u1EE1 project",
   "wsm.removeYes": "G\u1EE1",
-  "wsm.removeConfirm": "G\u1EE1 d\u1EF1 \xE1n {name}? Th\u01B0 m\u1EE5c {path} \u0111\u01B0\u1EE3c chuy\u1EC3n v\xE0o th\u01B0 m\u1EE5c trash c\u1EE7a th\u01B0 m\u1EE5c d\u1EEF li\u1EC7u; kh\xF4ng c\xF3 g\xEC b\u1ECB x\xF3a.",
-  "wsm.error": "\u0110\u1ED5i d\u1EF1 \xE1n th\u1EA5t b\u1EA1i: {message}",
+  "wsm.removeConfirm": "G\u1EE1 project {name}? Th\u01B0 m\u1EE5c {path} \u0111\u01B0\u1EE3c chuy\u1EC3n v\xE0o th\u01B0 m\u1EE5c trash c\u1EE7a th\u01B0 m\u1EE5c d\u1EEF li\u1EC7u; kh\xF4ng c\xF3 g\xEC b\u1ECB x\xF3a.",
+  "wsm.error": "\u0110\u1ED5i project th\u1EA5t b\u1EA1i: {message}",
   "spec.life.new": "M\u1EDBi",
   "spec.life.writing": "\u0110ang vi\u1EBFt",
   "spec.life.ready": "S\u1EB5n s\xE0ng",
@@ -31388,6 +31416,8 @@ var vi_default = {
   "sessions.state.need": "C\u1EA7n b\u1EA1n",
   "sessions.state.run": "\u0110ang ch\u1EA1y",
   "sessions.state.idle": "Y\xEAn",
+  "sessions.state.old": "C\u0169",
+  "sessions.state.internal": "N\u1ED9i b\u1ED9",
   "sessions.state.closed": "\u0110\xE3 \u0111\xF3ng",
   "sessions.state.archived": "\u0110\xE3 l\u01B0u tr\u1EEF",
   "sessions.state.error": "L\u1ED7i",
@@ -31403,14 +31433,12 @@ var vi_default = {
   "sessions.pickAll": "Ch\u1ECDn m\u1ECDi phi\xEAn \u0111ang hi\u1EC7n",
   "sessions.pick": "Ch\u1ECDn phi\xEAn {title}",
   "sessions.tip.archived": "\u0110\xE3 \u0111\xF3ng, \u0111\xE3 l\u01B0u tr\u1EEF",
-  "sessions.meta.noTopic": "Kh\xF4ng thu\u1ED9c topic n\xE0o",
   "sessions.meta.archived": "\u0111\xE3 l\u01B0u tr\u1EEF",
   "sessions.role.coordinator": "coordinator",
   "sessions.role.worker": "worker {ticket}",
   "sessions.worktree": "Worktree ri\xEAng",
   "sessions.branch.worktree": "Worktree ri\xEAng, nh\xE1nh {branch}",
   "sessions.branch.folder": "Th\u01B0 m\u1EE5c c\u1EE7a project, nh\xE1nh {branch}",
-  "sessions.branch.none": "Th\u01B0 m\u1EE5c kh\xF4ng ph\u1EA3i git",
   "sessions.created": "T\u1EA1o l\xFAc {time}",
   "sessions.age.now": "v\u1EEBa xong",
   "sessions.age.min": "{n} ph\xFAt",
@@ -31442,6 +31470,9 @@ var vi_default = {
   "sessions.del.done.many": "\u0110\xE3 x\xF3a {n} phi\xEAn.",
   "sessions.del.failed": "Kh\xF4ng x\xF3a \u0111\u01B0\u1EE3c \u201C{title}\u201D: {error}",
   "sessions.del.partial": "\u0110\xE3 x\xF3a {n}, {m} l\u1ED7i: {error}",
+  "srail.changes.more": "c\xF2n {n} t\u1EC7p",
+  "sessions.none.title": "Ch\u01B0a c\xF3 phi\xEAn n\xE0o",
+  "sessions.none.hint": "B\u1EAFt \u0111\u1EA7u m\u1ED9t phi\xEAn, n\xF3 s\u1EBD hi\u1EC7n \u1EDF \u0111\xE2y.",
   "sessions.empty.title": "Kh\xF4ng phi\xEAn n\xE0o kh\u1EDBp",
   "sessions.empty.hint": "\u0110\u1ED5i t\u1EEB t\xECm ki\u1EBFm ho\u1EB7c b\u1ECF b\u1EDBt b\u1ED9 l\u1ECDc.",
   "sessions.empty.reset": "B\u1ECF l\u1ECDc",
@@ -31561,7 +31592,6 @@ var vi_default = {
   "env.header": "Phi\xEAn tr\xEAn {name}",
   "ns.cxenv": "Ch\u1EA1y tr\xEAn",
   "ns.cxenv.local.d": "M\xE1y ch\u1EE7 tr\xEAn m\xE1y n\xE0y",
-  "r.composer.env": "Ch\u1EA1y tr\xEAn {name}",
   "r.route.local": "local",
   "r.route.console": "console",
   "r.route.pty": "pty",
@@ -31569,8 +31599,6 @@ var vi_default = {
   "r.route.env": "m\xF4i tr\u01B0\u1EDDng",
   "r.route.read-only": "ch\u1EC9 \u0111\u1ECDc",
   "r.route.title": "Tin nh\u1EAFn g\u1EEDi qua: {route}",
-  "r.route.rcHint": "\u0110\u1EBFn CLI nh\u01B0 tin nh\u1EAFn ngang h\xE0ng; gh\xE9p cx-server c\u1EE7a m\xE1y \u0111\xF3 \u0111\u1EC3 c\xF3 l\u01B0\u1EE3t ng\u01B0\u1EDDi d\xF9ng th\u1EADt",
-  "r.route.rcHint.link": "C\xE1ch gh\xE9p",
   "settings.devices": "Thi\u1EBFt b\u1ECB",
   "settings.network": "Truy c\u1EADp m\u1EA1ng",
   "devices.title": "Thi\u1EBFt b\u1ECB \u0111\xE3 gh\xE9p n\u1ED1i",
@@ -31752,7 +31780,6 @@ var vi_default = {
   "sd.nav.devices": "Thi\u1EBFt b\u1ECB",
   "sd.nav.data": "D\u1EEF li\u1EC7u",
   "sd.nav.learn": "T\u1EF1 h\u1ECDc",
-  "sd.nav.farm": "N\xF4ng tr\u1EA1i",
   "sd.nav.about": "Gi\u1EDBi thi\u1EC7u",
   "sd.lead.general": "Giao di\u1EC7n v\xE0 c\xE1ch app kh\u1EDFi \u0111\u1ED9ng.",
   "sd.lead.accounts": "M\u1ED7i t\xE0i kho\u1EA3n c\xF3 m\u1ED9t n\xF4ng tr\u1EA1i ri\xEAng. \u0110\u1ED5i t\xE0i kho\u1EA3n \u1EDF menu t\xE0i kho\u1EA3n d\u01B0\u1EDBi ch\xE2n thanh b\xEAn; th\u1EBB H\u1EC7 th\u1ED1ng c\u1EE7a Home ch\u1EC9nh n\xF4ng tr\u1EA1i c\u1EE7a t\xE0i kho\u1EA3n \u0111ang d\xF9ng.",
@@ -31764,7 +31791,6 @@ var vi_default = {
   "sd.lead.devices": "C\xE1c m\xE1y CX gh\xE9p n\u1ED1i v\u1EDBi m\xE1y n\xE0y. \u0110i\u1EC7n tho\u1EA1i d\xF9ng app Claude qua Remote Control, kh\xF4ng c\u1EA7n gh\xE9p n\u1ED1i.",
   "sd.lead.data": "M\u1ED9t th\u01B0 m\u1EE5c d\u1EEF li\u1EC7u cho m\u1ECDi project, b\u1EA1n t\u1EF1 mang gi\u1EEFa c\xE1c m\xE1y.",
   "sd.lead.learn": "M\xE1y t\u1EF1 r\xFAt b\xE0i h\u1ECDc sau m\u1ED7i topic. Thay \u0111\u1ED5i n\xE0o c\u0169ng ch\u1EDD b\u1EA1n duy\u1EC7t.",
-  "sd.lead.farm": "C\xE1ch n\xF4ng tr\u1EA1i hi\u1EC3n th\u1ECB. S\u1ED1 topic v\xE0 s\u1ED1 b\xF2 \u0111\u1EB7t theo t\xE0i kho\u1EA3n, \u1EDF m\u1EE5c T\xE0i kho\u1EA3n.",
   "sd.lead.about": "Phi\xEAn b\u1EA3n v\xE0 c\u1EADp nh\u1EADt.",
   "sd.g.look": "Giao di\u1EC7n",
   "sd.g.window": "C\u1EEDa s\u1ED5",
@@ -31844,7 +31870,6 @@ var vi_default = {
   "sd.event.updateReady": "C\xF3 b\u1EA3n c\u1EADp nh\u1EADt",
   "sd.event.learnProposal": "\u0110\u1EC1 xu\u1EA5t t\u1EF1 h\u1ECDc m\u1EDBi",
   "sd.event.deviceJoined": "M\xE1y m\u1EDBi gh\xE9p n\u1ED1i",
-  "sd.event.na": "Ch\u01B0a c\xF3: ch\u01B0a c\xF3 \u0111o\u1EA1n m\xE3 n\xE0o ph\xE1t th\xF4ng b\xE1o n\xE0y.",
   "sd.quietHours": "Gi\u1EDD y\xEAn l\u1EB7ng",
   "sd.quietHours.help": "T\u1EEB 22:00 \u0111\u1EBFn 07:00. C\xF3 hi\u1EC7u l\u1EF1c ngay.",
   "sd.learn": "T\u1EF1 h\u1ECDc",
@@ -31859,13 +31884,6 @@ var vi_default = {
   "sd.learn.proposals.v": "sau 10 topic ho\u1EB7c 7 ng\xE0y",
   "sd.learn.pending": "\u0110\u1EC1 xu\u1EA5t \u0111ang ch\u1EDD",
   "sd.learn.pending.help": "M\u1ED7i \u0111\u1EC1 xu\u1EA5t c\u0169ng l\xE0 m\u1ED9t m\u1EE5c trong th\u1EBB C\u1EA7n b\u1EA1n \u1EDF Home.",
-  "sd.farm.motion": "Chuy\u1EC3n \u0111\u1ED9ng",
-  "sd.farm.motion.help": "T\u1EAFt th\xEC n\xF4ng tr\u1EA1i \u0111\u1EE9ng y\xEAn.",
-  "sd.farm.dayNight": "Ng\xE0y v\xE0 \u0111\xEAm theo h\u1EA1n m\u1EE9c 5 gi\u1EDD",
-  "sd.farm.dayNight.help": "H\u1EBFt h\u1EA1n m\u1EE9c th\xEC tr\u1EDDi t\u1ED1i, b\xF2 ng\u1EE7.",
-  "sd.farm.labels": "Nh\xE3n tai v\xE0 bi\u1EC3n t\xEAn",
-  "sd.farm.labels.help": "Hi\u1EC7n m\xE3 ticket tr\xEAn b\xF2 v\xE0 t\xEAn topic tr\xEAn \u0111\u1ED3ng c\u1ECF.",
-  "sd.farm.na": "Ch\u01B0a c\xF3: n\xF4ng tr\u1EA1i ch\u01B0a \u0111\u1ECDc c\xE0i \u0111\u1EB7t n\xE0y.",
   "sd.env.process": "Bi\u1EBFn m\xF4i tr\u01B0\u1EDDng c\u1EE7a ti\u1EBFn tr\xECnh \u0111ang ghi \u0111\xE8 gi\xE1 tr\u1ECB \u0111\xE3 l\u01B0u.",
   "sd.env.project": "T\u1EC7p .env c\u1EE7a project \u0111ang ghi \u0111\xE8 gi\xE1 tr\u1ECB \u0111\xE3 l\u01B0u.",
   "sd.upd.checking": "\u0110ang ki\u1EC3m tra c\u1EADp nh\u1EADt",
@@ -31919,6 +31937,8 @@ var vi_default = {
   "sd.usage.never": "Ch\u01B0a \u0111\u1ECDc",
   "sd.usage.justRead": "\u0110\u1ECDc v\u1EEBa xong",
   "sd.usage.readAgo": "\u0110\u1ECDc {n} ph\xFAt tr\u01B0\u1EDBc",
+  "sd.folder.unlinked": "Ch\u01B0a li\xEAn k\u1EBFt tr\xEAn m\xE1y n\xE0y",
+  "sd.folder.missing": "Thi\u1EBFu tr\xEAn m\xE1y n\xE0y: li\xEAn k\u1EBFt l\u1EA1i trong D\u1EEF li\u1EC7u > \u0110\u01B0\u1EDDng d\u1EABn b\u1ECB thi\u1EBFu",
   "sd.addFolder": "Th\xEAm th\u01B0 m\u1EE5c",
   "sd.topicCount": "{n} topic",
   "sd.about": "M\xF4 t\u1EA3 m\u1ED9t d\xF2ng",
@@ -32109,7 +32129,6 @@ var en_default = {
   "r.todo": "Todo",
   "r.todo.progress": "{done}/{total} done",
   "r.tool.jump": "View in side pane",
-  "r.wt.reopen": "reopen",
   "r.copy": "Copy",
   "r.stopt.subagents": "Subagents",
   "r.stopt.archive": "Archive",
@@ -32124,7 +32143,7 @@ var en_default = {
   "r.pane.breakdown": "Breakdown",
   "r.sidebar.today": "Today",
   "r.time.now": "just now",
-  "r.time.min": "{n}m ago",
+  "r.time.min": "{n} min",
   "r.sidebar.kids": "{n} children",
   "r.sidebar.error": "Could not load cx data",
   "r.sidebar.workspace": "Project",
@@ -32772,6 +32791,7 @@ var en_default = {
   "hb.ask.busy": "Sending",
   "hb.need": "Needs you",
   "hb.need.empty": "No session is waiting for you.",
+  "hb.need.review": "Waiting for review",
   "hb.need.perm": "Asks to run a command",
   "hb.need.ask": "Asks you",
   "hb.need.plan": "Asks to approve the plan",
@@ -33336,6 +33356,8 @@ var en_default = {
   "sessions.state.need": "Needs you",
   "sessions.state.run": "Running",
   "sessions.state.idle": "Idle",
+  "sessions.state.old": "Older",
+  "sessions.state.internal": "Internal",
   "sessions.state.closed": "Closed",
   "sessions.state.archived": "Archived",
   "sessions.state.error": "Error",
@@ -33351,14 +33373,12 @@ var en_default = {
   "sessions.pickAll": "Select every session shown",
   "sessions.pick": "Select session {title}",
   "sessions.tip.archived": "Closed, archived",
-  "sessions.meta.noTopic": "Not in a topic",
   "sessions.meta.archived": "archived",
   "sessions.role.coordinator": "coordinator",
   "sessions.role.worker": "worker {ticket}",
   "sessions.worktree": "Own worktree",
   "sessions.branch.worktree": "Own worktree, branch {branch}",
   "sessions.branch.folder": "Project folder, branch {branch}",
-  "sessions.branch.none": "The folder is not a git repo",
   "sessions.created": "Created {time}",
   "sessions.age.now": "just now",
   "sessions.age.min": "{n} min",
@@ -33390,6 +33410,9 @@ var en_default = {
   "sessions.del.done.many": "Deleted {n} sessions.",
   "sessions.del.failed": "Could not delete \u201C{title}\u201D: {error}",
   "sessions.del.partial": "{n} deleted, {m} failed: {error}",
+  "srail.changes.more": "{n} more files",
+  "sessions.none.title": "No sessions yet",
+  "sessions.none.hint": "Start a session and it shows up here.",
   "sessions.empty.title": "No session matches",
   "sessions.empty.hint": "Change the search or drop a filter.",
   "sessions.empty.reset": "Clear filters",
@@ -33509,7 +33532,6 @@ var en_default = {
   "env.header": "Sessions on {name}",
   "ns.cxenv": "Run on",
   "ns.cxenv.local.d": "The server on this computer",
-  "r.composer.env": "Runs on {name}",
   "r.route.local": "local",
   "r.route.console": "console",
   "r.route.pty": "pty",
@@ -33517,8 +33539,6 @@ var en_default = {
   "r.route.env": "environment",
   "r.route.read-only": "read-only",
   "r.route.title": "Sends go by: {route}",
-  "r.route.rcHint": "Lands as a peer message on the CLI; pair that machine's cx-server for real user turns",
-  "r.route.rcHint.link": "How to pair",
   "settings.devices": "Devices",
   "settings.network": "Network access",
   "devices.title": "Paired devices",
@@ -33700,7 +33720,6 @@ var en_default = {
   "sd.nav.devices": "Devices",
   "sd.nav.data": "Data",
   "sd.nav.learn": "Self-learning",
-  "sd.nav.farm": "Farm",
   "sd.nav.about": "About",
   "sd.lead.general": "Look and how the app starts.",
   "sd.lead.accounts": "Each account has its own farm. Switch accounts in the account menu at the foot of the sidebar; Home's System card sets the farm of the account in use.",
@@ -33712,7 +33731,6 @@ var en_default = {
   "sd.lead.devices": "CX machines paired with this one. Phones use the Claude app through Remote Control, no pairing needed.",
   "sd.lead.data": "One data folder for every project, carried between machines by you.",
   "sd.lead.learn": "The machine draws lessons after each topic. Every change waits for your review.",
-  "sd.lead.farm": "How the farm draws. Topics and cows are set per account, under Accounts.",
   "sd.lead.about": "Version and updates.",
   "sd.g.look": "Look",
   "sd.g.window": "Window",
@@ -33792,7 +33810,6 @@ var en_default = {
   "sd.event.updateReady": "Update ready",
   "sd.event.learnProposal": "New self-learning proposal",
   "sd.event.deviceJoined": "New machine paired",
-  "sd.event.na": "Not available yet: no code raises this notification.",
   "sd.quietHours": "Quiet hours",
   "sd.quietHours.help": "From 22:00 to 07:00. Takes effect at once.",
   "sd.learn": "Self-learning",
@@ -33807,13 +33824,6 @@ var en_default = {
   "sd.learn.proposals.v": "after 10 topics or 7 days",
   "sd.learn.pending": "Proposals waiting",
   "sd.learn.pending.help": "Each proposal is also an item in Home's Needs you card.",
-  "sd.farm.motion": "Motion",
-  "sd.farm.motion.help": "Off keeps the farm still.",
-  "sd.farm.dayNight": "Day and night by the 5-hour limit",
-  "sd.farm.dayNight.help": "When the limit runs out it gets dark and the cows sleep.",
-  "sd.farm.labels": "Ear tags and signs",
-  "sd.farm.labels.help": "Show ticket ids on cows and topic names on pastures.",
-  "sd.farm.na": "Not available yet: the farm does not read this setting.",
   "sd.env.process": "A process environment variable overrides the saved value.",
   "sd.env.project": "The project .env file overrides the saved value.",
   "sd.upd.checking": "Checking for updates",
@@ -33867,6 +33877,8 @@ var en_default = {
   "sd.usage.never": "Not read yet",
   "sd.usage.justRead": "Read just now",
   "sd.usage.readAgo": "Read {n} min ago",
+  "sd.folder.unlinked": "Not linked on this machine",
+  "sd.folder.missing": "Missing on this machine: link it again under Data > Missing paths",
   "sd.addFolder": "Add folder",
   "sd.topicCount": "{n} topics",
   "sd.about": "One-line description",
@@ -34224,7 +34236,7 @@ function wireBridge(parts) {
 }
 
 // server/serverAgents.ts
-var import_node_path145 = require("node:path");
+var import_node_path146 = require("node:path");
 var import_claude_agent_sdk6 = require("./agent-sdk.cjs");
 
 // server/actions.ts
@@ -35627,8 +35639,8 @@ function registerCheckHandlers(registry, env) {
 }
 
 // server/home/service.ts
-var import_node_fs108 = require("node:fs");
-var import_node_path138 = require("node:path");
+var import_node_fs109 = require("node:fs");
+var import_node_path139 = require("node:path");
 
 // shared/home/derive.ts
 function parseLocal(s) {
@@ -36006,17 +36018,57 @@ var DraftReader = class {
   }
 };
 
+// server/home/mergedPrs.ts
+var import_node_fs108 = require("node:fs");
+var import_node_path138 = require("node:path");
+var SQUASH = /\(#(\d+)\)\s*$/;
+var MERGE = /^Merge pull request #(\d+)\b/;
+var prNumber = (subject) => SQUASH.exec(subject)?.[1] ?? MERGE.exec(subject)?.[1] ?? null;
+function parsePrLog(text2, workspace) {
+  const out2 = [];
+  const ids = /* @__PURE__ */ new Set();
+  for (const line of text2.split("\n")) {
+    const tab = line.indexOf("	");
+    if (tab < 0) continue;
+    const num5 = prNumber(line.slice(tab + 1));
+    const ms4 = Date.parse(line.slice(0, tab));
+    if (!num5 || !Number.isFinite(ms4) || ids.has(num5)) continue;
+    ids.add(num5);
+    out2.push({ workspace, id: num5, at: new Date(ms4).toISOString() });
+  }
+  return out2;
+}
+async function readMergedPrs(workspaces2, since) {
+  const seen = /* @__PURE__ */ new Set();
+  const out2 = [];
+  const iso2 = new Date(since).toISOString();
+  for (const w of workspaces2) {
+    const dirs = w.folders?.length ? w.folders.map((f) => f.path) : [w.path];
+    for (const dir of dirs) {
+      if (seen.has(dir) || !(0, import_node_fs108.existsSync)((0, import_node_path138.join)(dir, ".git"))) continue;
+      seen.add(dir);
+      try {
+        const text2 = await git2(dir, ["log", "--branches", "--remotes", `--since=${iso2}`, "--format=%cI%x09%s"]);
+        out2.push(...parsePrLog(text2, w.name));
+      } catch {
+      }
+    }
+  }
+  return out2;
+}
+
 // server/home/service.ts
 var MIN_PUSH_MS = 1e3;
 var POLL_MS6 = 15e3;
 var INDEX_POLL_MS = 6e4;
 var DEBOUNCE_MS = 200;
 var PERSIST_MS = 3e4;
-var homeCachePath = (env) => (0, import_node_path138.join)(appDir(env), "home-cache.json");
+var MERGED_KEEP_MS = 8 * 24 * 60 * 6e4;
+var homeCachePath = (env) => (0, import_node_path139.join)(appDir(env), "home-cache.json");
 function filesSig(files) {
   return files.map((f) => {
     try {
-      const st = (0, import_node_fs108.statSync)(f);
+      const st = (0, import_node_fs109.statSync)(f);
       return st.size + ":" + st.mtimeMs;
     } catch {
       return "-";
@@ -36052,6 +36104,8 @@ function createHomeService(deps2) {
   let entries2 = [];
   let specs = [];
   let inline = [];
+  let merged = [];
+  let mergedBusy = false;
   let boards = /* @__PURE__ */ new Map();
   let proposals = [];
   const draftReader = new DraftReader({ env, now, linted: () => dirty() });
@@ -36120,13 +36174,24 @@ function createHomeService(deps2) {
         console.error("[home] draft specs unreadable", err);
       }
       inline = inlineReader.read(list);
+      if (!mergedBusy) {
+        mergedBusy = true;
+        readMergedPrs(list, at - MERGED_KEEP_MS).then((r) => {
+          const same3 = JSON.stringify(r) === JSON.stringify(merged);
+          merged = r;
+          if (!same3) dirty();
+        }, (err) => console.error("[home] merged prs unreadable", err)).finally(() => {
+          mergedBusy = false;
+        });
+      }
       for (const c of read3.changes) deps2.notifyQueueChange(c);
     }
     observer.settleStalls((spec, task) => specReader.task(spec, task));
     observer.prune(new Set(live.map((l) => l.sessionId)));
     await refreshMcp();
+    const external = entries2.filter((e) => !isInternalEntry(e));
     const { sessions, mtimes } = buildSessions({
-      entries: entries2,
+      entries: external,
       live,
       meta: sessionsMeta(),
       workspaces: list,
@@ -36163,6 +36228,7 @@ function createHomeService(deps2) {
       mtimes,
       specs,
       inline,
+      merged,
       boards,
       proposals,
       asks: deps2.superAsks?.() ?? [],
@@ -36311,11 +36377,11 @@ function ttlCached(fn, ttlMs, now = Date.now) {
 }
 
 // server/home/wait.ts
-var import_node_path140 = require("node:path");
+var import_node_path141 = require("node:path");
 
 // server/home/acts.ts
 var import_node_child_process36 = require("node:child_process");
-var import_node_path139 = require("node:path");
+var import_node_path140 = require("node:path");
 var SKIP_REASON = "skipped from Home";
 function always(sessionId, requestId, deps2) {
   const p = deps2.host.pending(sessionId, requestId);
@@ -36330,7 +36396,7 @@ async function approveSpecByUser(dir, deps2) {
   const lint2 = await specLint(dir, { pluginBin: deps2.pluginBin, env });
   if (lint2.length) throw new Error(`spec lint failed:
 ${lint2.join("\n")}`);
-  await approve(dir, "spec", "user", { cwd: (0, import_node_path139.dirname)((0, import_node_path139.dirname)(dir)), pluginBin: deps2.pluginBin, env });
+  await approve(dir, "spec", "user", { cwd: (0, import_node_path140.dirname)((0, import_node_path140.dirname)(dir)), pluginBin: deps2.pluginBin, env });
 }
 async function sendLint(dir, deps2) {
   const session = deps2.coordinator(dir);
@@ -36355,7 +36421,7 @@ var APPLY_SCRIPT = [
   "}"
 ].join("\n");
 function applyInChild(wsPath, id, opts = {}) {
-  const lib = (0, import_node_path139.join)(opts.pluginBin ?? defaultPluginBin(), "..", "lib", "proposals.mjs");
+  const lib = (0, import_node_path140.join)(opts.pluginBin ?? defaultPluginBin(), "..", "lib", "proposals.mjs");
   return new Promise((res, rej) => {
     (0, import_node_child_process36.execFile)(
       process.execPath,
@@ -36429,7 +36495,7 @@ function specDirOf(spec, workspace, list) {
       return false;
     }
   });
-  const found = byId.length ? byId : dirs.filter((d) => (0, import_node_path140.basename)(d) === spec);
+  const found = byId.length ? byId : dirs.filter((d) => (0, import_node_path141.basename)(d) === spec);
   if (found.length > 1) throw new Error("more than one spec matches");
   if (!found[0]) throw new Error("unknown spec");
   return found[0];
@@ -36558,7 +36624,7 @@ function createShowToast(deps2) {
 }
 
 // server/notify/specStage.ts
-var import_node_path141 = require("node:path");
+var import_node_path142 = require("node:path");
 var STAGE_POLL_MS = 15e3;
 function stageOf(dir) {
   const m = buildSpecModel(readSpecSource(dir, []));
@@ -36609,7 +36675,7 @@ function createSpecStageWatcher(opts) {
           const before = prev ? prev.stage : initial ? stage : "other";
           if (stage !== before && stage !== "other") {
             try {
-              opts.feed.spec(stage === "plan" ? "spec_plan" : "spec_done", (0, import_node_path141.basename)(dir), dir);
+              opts.feed.spec(stage === "plan" ? "spec_plan" : "spec_done", (0, import_node_path142.basename)(dir), dir);
             } catch (err) {
               log2("[spec-stage] raising a toast failed", err);
             }
@@ -36639,8 +36705,8 @@ function createSpecStageWatcher(opts) {
 }
 
 // server/notify/tail.ts
-var import_node_fs109 = require("node:fs");
-var import_node_path142 = require("node:path");
+var import_node_fs110 = require("node:fs");
+var import_node_path143 = require("node:path");
 var POLL_MS7 = 5e3;
 var WORKSPACES_MS = 6e4;
 var MAX_SEEN = 5e3;
@@ -36649,10 +36715,10 @@ var MAX_CARRY = 1024 * 1024;
 var DEDUPE_MS = 2 * 6e4;
 var str13 = (v) => typeof v === "string" ? v : "";
 function inSpecs(dir, roots, platform = process.platform) {
-  const norm5 = (p) => platform === "win32" ? (0, import_node_path142.resolve)(p).toLowerCase() : (0, import_node_path142.resolve)(p);
+  const norm5 = (p) => platform === "win32" ? (0, import_node_path143.resolve)(p).toLowerCase() : (0, import_node_path143.resolve)(p);
   const d = norm5(dir);
   for (const r of roots) {
-    const base = norm5(topicsRoot(r)) + import_node_path142.sep;
+    const base = norm5(topicsRoot(r)) + import_node_path143.sep;
     if (d.startsWith(base) && d.length > base.length) return true;
   }
   return false;
@@ -36664,7 +36730,7 @@ function dedupeSpecFeed(feed, now = Date.now, windowMs = DEDUPE_MS) {
     spec(kind2, spec, specDir) {
       const at = now();
       for (const [k, t2] of last) if (at - t2 >= windowMs) last.delete(k);
-      const key4 = `${kind2}|${(0, import_node_path142.resolve)(specDir).toLowerCase()}`;
+      const key4 = `${kind2}|${(0, import_node_path143.resolve)(specDir).toLowerCase()}`;
       if (last.has(key4)) return;
       last.set(key4, at);
       feed.spec(kind2, spec, specDir);
@@ -36687,11 +36753,11 @@ function createNotifyTail(opts) {
   function raise(ws, rec) {
     const event = str13(rec.event);
     const dir = str13(rec.spec);
-    const specDir = dir && inSpecs(dir, sources.keys()) ? (0, import_node_path142.resolve)(dir) : "";
+    const specDir = dir && inSpecs(dir, sources.keys()) ? (0, import_node_path143.resolve)(dir) : "";
     if (specDir && (event === "spec.plan" || event === "spec.done")) {
-      opts.feed.spec(event === "spec.plan" ? "spec_plan" : "spec_done", (0, import_node_path142.basename)(specDir), specDir);
+      opts.feed.spec(event === "spec.plan" ? "spec_plan" : "spec_done", (0, import_node_path143.basename)(specDir), specDir);
     } else if (specDir && (event === "spec.blocked" || event === "watch.blocked")) {
-      opts.feed.app({ type: "watchdog_blocked", spec: (0, import_node_path142.basename)(specDir), task: null, specDir, workspace: ws, title: str13(rec.title), body: str13(rec.body) });
+      opts.feed.app({ type: "watchdog_blocked", spec: (0, import_node_path143.basename)(specDir), task: null, specDir, workspace: ws, title: str13(rec.title), body: str13(rec.body) });
     } else {
       opts.feed.notice(event || "notify", str13(rec.title) || event, str13(rec.body));
     }
@@ -36714,7 +36780,7 @@ function createNotifyTail(opts) {
     if (disposed) return;
     let st;
     try {
-      st = (0, import_node_fs109.statSync)(src.file);
+      st = (0, import_node_fs110.statSync)(src.file);
     } catch {
       src.offset = 0;
       src.carry = Buffer.alloc(0);
@@ -36727,10 +36793,10 @@ function createNotifyTail(opts) {
     src.ino = st.ino;
     let fd = -1;
     try {
-      fd = (0, import_node_fs109.openSync)(src.file, "r");
+      fd = (0, import_node_fs110.openSync)(src.file, "r");
       while (src.offset < st.size) {
         const buf = Buffer.alloc(Math.min(CHUNK, st.size - src.offset));
-        const n = (0, import_node_fs109.readSync)(fd, buf, 0, buf.length, src.offset);
+        const n = (0, import_node_fs110.readSync)(fd, buf, 0, buf.length, src.offset);
         if (n <= 0) break;
         src.offset += n;
         const all = Buffer.concat([src.carry, buf.subarray(0, n)]);
@@ -36743,13 +36809,13 @@ function createNotifyTail(opts) {
     } catch (err) {
       log2("[notify-tail] read failed", err);
     } finally {
-      if (fd >= 0) (0, import_node_fs109.closeSync)(fd);
+      if (fd >= 0) (0, import_node_fs110.closeSync)(fd);
     }
   }
   function watchDir(ws, src) {
     if (src.watcher) return;
     try {
-      const w = (0, import_node_fs109.watch)((0, import_node_path142.dirname)(src.file), () => read3(ws, src));
+      const w = (0, import_node_fs110.watch)((0, import_node_path143.dirname)(src.file), () => read3(ws, src));
       const drop2 = () => {
         w.close();
         if (src.watcher === w) src.watcher = void 0;
@@ -36763,10 +36829,10 @@ function createNotifyTail(opts) {
     }
   }
   function add(ws) {
-    const file2 = (0, import_node_path142.join)(ws, "ledger", "notify.jsonl");
+    const file2 = (0, import_node_path143.join)(ws, "ledger", "notify.jsonl");
     const src = { file: file2, offset: 0, ino: 0, carry: Buffer.alloc(0) };
     try {
-      const st = (0, import_node_fs109.statSync)(file2);
+      const st = (0, import_node_fs110.statSync)(file2);
       src.offset = st.size;
       src.ino = st.ino;
     } catch {
@@ -37000,8 +37066,8 @@ function createToastFeed(opts) {
 
 // server/watchdog/host.ts
 var import_node_child_process37 = require("node:child_process");
-var import_node_fs110 = require("node:fs");
-var import_node_path143 = require("node:path");
+var import_node_fs111 = require("node:fs");
+var import_node_path144 = require("node:path");
 var TICK_TIMEOUT_MS = 6e4;
 var CRASH_BACKOFF_MS = [1e4, 3e4, 12e4];
 var LIMITS_READ_CAP_MS = 5e3;
@@ -37027,14 +37093,14 @@ async function collectLimits(ids, read3, capMs = LIMITS_READ_CAP_MS) {
 }
 function pluginVersion(root) {
   try {
-    const v = JSON.parse((0, import_node_fs110.readFileSync)((0, import_node_path143.join)(root, ".claude-plugin", "plugin.json"), "utf8"))?.version;
+    const v = JSON.parse((0, import_node_fs111.readFileSync)((0, import_node_path144.join)(root, ".claude-plugin", "plugin.json"), "utf8"))?.version;
     return typeof v === "string" && v ? v : "unknown";
   } catch {
     return "unknown";
   }
 }
 function resolveWorkerPath(here = __dirname) {
-  return (0, import_node_path143.resolve)(here, "tick-worker.mjs");
+  return (0, import_node_path144.resolve)(here, "tick-worker.mjs");
 }
 var utilityFork = (up) => (workerPath, args, env) => {
   const c = up.fork(workerPath, args, { env: childEnv("cx", env, { asNode: false }), serviceName: "cx-watchdog-tick" });
@@ -37179,9 +37245,9 @@ function createTickHost(opts) {
     },
     reportLaunchFailure(outcome, intent, error) {
       const errors = outcome.result.errors ??= [];
-      errors.push({ spec: (0, import_node_path143.basename)(intent.specDir), error: `launch failed: ${error}` });
+      errors.push({ spec: (0, import_node_path144.basename)(intent.specDir), error: `launch failed: ${error}` });
       try {
-        append((0, import_node_path143.join)(intent.specDir, "ledger.jsonl"), { type: "watch.launch_failed", error });
+        append((0, import_node_path144.join)(intent.specDir, "ledger.jsonl"), { type: "watch.launch_failed", error });
       } catch {
       }
     },
@@ -37198,23 +37264,23 @@ function createTickHost(opts) {
 }
 
 // server/watchdog/log.ts
-var import_node_fs111 = require("node:fs");
-var import_node_path144 = require("node:path");
+var import_node_fs112 = require("node:fs");
+var import_node_path145 = require("node:path");
 var LOG_MAX_BYTES = 1024 * 1024;
-var watchdogLogPath = (env = process.env) => (0, import_node_path144.join)(appDir(env), "logs", "watchdog.log");
+var watchdogLogPath = (env = process.env) => (0, import_node_path145.join)(appDir(env), "logs", "watchdog.log");
 function appendWatchdogLog(line, env = process.env, now = () => /* @__PURE__ */ new Date(), maxBytes = LOG_MAX_BYTES) {
   try {
     const file2 = watchdogLogPath(env);
-    (0, import_node_fs111.mkdirSync)((0, import_node_path144.dirname)(file2), { recursive: true });
+    (0, import_node_fs112.mkdirSync)((0, import_node_path145.dirname)(file2), { recursive: true });
     let size = 0;
     try {
-      size = (0, import_node_fs111.statSync)(file2).size;
+      size = (0, import_node_fs112.statSync)(file2).size;
     } catch {
     }
     const text2 = `${now().toISOString()} ${line.replace(/\r?\n/g, " ")}
 `;
-    if (size > 0 && size + Buffer.byteLength(text2) > maxBytes) (0, import_node_fs111.renameSync)(file2, `${file2}.1`);
-    (0, import_node_fs111.appendFileSync)(file2, text2);
+    if (size > 0 && size + Buffer.byteLength(text2) > maxBytes) (0, import_node_fs112.renameSync)(file2, `${file2}.1`);
+    (0, import_node_fs112.appendFileSync)(file2, text2);
   } catch {
   }
 }
@@ -37517,7 +37583,7 @@ function wireAgents(parts) {
     live: () => host.list(),
     slots: () => launchCap({ quotaAllowed: () => parts.watchdogService?.status.get().allowed ?? null, band: () => parts.bandSource }) - host.list().filter((s) => s.state === "running" && parts.specLauncher?.isExec(s.sessionId)).length,
     attached: (id) => {
-      const spec = readJson2((0, import_node_path145.join)(cxHome2(), "state", "sessions", `${id}.json`), {}).spec;
+      const spec = readJson2((0, import_node_path146.join)(cxHome2(), "state", "sessions", `${id}.json`), {}).spec;
       return typeof spec === "string" && spec ? { dir: spec, status: specHead(spec).status } : null;
     },
     resumable: (id) => {
@@ -37528,7 +37594,7 @@ function wireAgents(parts) {
       const p = profileOfSession(id);
       return findSessionJsonl(id, p ? { CLAUDE_CONFIG_DIR: p.configDir } : process.env);
     }),
-    ledger: (dir, e) => appendLedger((0, import_node_path145.join)(dir, "ledger.jsonl"), e),
+    ledger: (dir, e) => appendLedger((0, import_node_path146.join)(dir, "ledger.jsonl"), e),
     ownedByOther: (dir, id) => {
       const o = resolveOwner(dir, { env: process.env, hosted: () => host.list() });
       return !!o?.live && o.sessionId !== id;
@@ -37633,7 +37699,7 @@ function wireAgents(parts) {
     }
   });
   const attachedSpec = (id) => {
-    const spec = readJson2((0, import_node_path145.join)(cxHome2(), "state", "sessions", `${id}.json`), {}).spec;
+    const spec = readJson2((0, import_node_path146.join)(cxHome2(), "state", "sessions", `${id}.json`), {}).spec;
     return typeof spec === "string" && spec ? spec : null;
   };
   const started = (r) => {
@@ -37776,7 +37842,7 @@ async function startServer(opts) {
   });
   const { openPath, prIpc } = Object.assign(parts, wireHandlers(parts));
   const projects2 = async () => (await registered(runScript)).list.map((w) => ({ name: w.name, path: w.path }));
-  registry.handle("about:logs", () => ({ path: (0, import_node_path146.join)(appDir(), "logs", SERVER_LOG) })).handle("about:open-logs", () => openLogsFolder({ openPath })).handle("home:open-proposal", (req) => openProposal(req, { projects: projects2, openPath }), isOpenProposalReq);
+  registry.handle("about:logs", () => ({ path: (0, import_node_path147.join)(appDir(), "logs", SERVER_LOG) })).handle("about:open-logs", () => openLogsFolder({ openPath })).handle("home:open-proposal", (req) => openProposal(req, { projects: projects2, openPath }), isOpenProposalReq);
   registerLearnPending(registry, { projects: projects2 });
   const { devices, pairing, bridge } = Object.assign(parts, wireBridge(parts));
   const { service, actions, notifyTail, specStages } = Object.assign(parts, wireAgents(parts));
@@ -37917,7 +37983,7 @@ async function startServer(opts) {
   return { url: ws.url, token: ws.token, stop, shutdown };
 }
 async function main(argv) {
-  const version = true ? "0.22.3" : "0.0.0-dev";
+  const version = true ? "0.22.4" : "0.0.0-dev";
   const cli = parseCli(argv);
   if (cli.kind === "help") return void process.stdout.write(USAGE);
   if (cli.kind === "version") return void process.stdout.write(`${version}
@@ -37930,16 +37996,16 @@ ${USAGE}`);
     return;
   }
   if (cli.kind === "pair") {
-    if (cli.args.home) process.env.CX_HOME = (0, import_node_path146.resolve)(cli.args.home);
+    if (cli.args.home) process.env.CX_HOME = (0, import_node_path147.resolve)(cli.args.home);
     process.exitCode = await runPair(cli.args, cxHome2(), { version });
     return;
   }
   if (cli.kind === "devices") {
-    if (cli.args.home) process.env.CX_HOME = (0, import_node_path146.resolve)(cli.args.home);
+    if (cli.args.home) process.env.CX_HOME = (0, import_node_path147.resolve)(cli.args.home);
     process.exitCode = await runDevices(cli.args, cxHome2(), { version });
     return;
   }
-  if (cli.args.home) process.env.CX_HOME = (0, import_node_path146.resolve)(cli.args.home);
+  if (cli.args.home) process.env.CX_HOME = (0, import_node_path147.resolve)(cli.args.home);
   const home = cxHome2();
   const plan = bindPlan(cli.args, createDeviceStore(devicesPath(home)));
   if (!plan.ok) {
@@ -37948,9 +38014,9 @@ ${USAGE}`);
     process.exitCode = 2;
     return;
   }
-  const root = (0, import_node_path146.resolve)(__dirname, "..");
+  const root = (0, import_node_path147.resolve)(__dirname, "..");
   const origin = true ? "plugin" : "app";
-  const lock = acquireServerLock((0, import_node_path146.join)(home, "app", SERVER_LOCK), {
+  const lock = acquireServerLock((0, import_node_path147.join)(home, "app", SERVER_LOCK), {
     pid: process.pid,
     startedAt: Math.round(Date.now() - process.uptime() * 1e3),
     version,
@@ -37964,7 +38030,7 @@ ${USAGE}`);
     process.exitCode = SERVER_EXIT_LOCKED;
     return;
   }
-  installFileLog({ dir: (0, import_node_path146.join)(home, "app", "logs"), file: SERVER_LOG });
+  installFileLog({ dir: (0, import_node_path147.join)(home, "app", "logs"), file: SERVER_LOG });
   logPtySender(Boolean(loadNodePty((m) => console.error("[pty]", m))));
   const keepPort = Number(process.env[SERVER_PORT_ENV]);
   const keepToken = process.env[SERVER_TOKEN_ENV];
@@ -38005,7 +38071,7 @@ ${USAGE}`);
   console.info(`[server] ${version} listening on ${server.url}${cli.args.keepAlive ? " (keep-alive)" : ""}`);
   for (const note of plan.notes) logBindNote(note);
   orphans?.start();
-  process.stdout.write(`server.json: ${(0, import_node_path146.join)(home, "app", "server.json")}
+  process.stdout.write(`server.json: ${(0, import_node_path147.join)(home, "app", "server.json")}
 url: ${server.url}
 `);
   const onSignal = (sig) => server.shutdown(sig);
